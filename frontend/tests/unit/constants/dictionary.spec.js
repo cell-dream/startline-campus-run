@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ANOMALY_HANDLE_STATUS,
+  ANOMALY_TYPE,
+  CHECKIN_STATUS,
+  EVENT_STATUS,
+  EVENT_TYPE,
+  FEEDBACK_STATUS,
+  FITNESS_ELIGIBILITY_STATUS,
+  FITNESS_RECORD_STATUS,
+  MEET_ITEM_TYPE,
+  NOTICE_STATUS,
+  PAYMENT_STATUS,
+  RECHECK_STATUS,
+  REGISTRATION_STATUS,
+  RESULT_STATUS,
+  ROLE,
+  RUN_RECORD_STATUS,
+  SCHEDULE_STATUS,
+  USER_STATUS
+} from '@/constants/dictionary'
+
+describe('状态字典', () => {
+  it('与整合文档附录 A 的取值一致', () => {
+    expect(ROLE).toEqual({ STUDENT: 0, ADMIN: 1, REFEREE: 2 })
+    expect(USER_STATUS).toEqual({ DISABLED: 0, NORMAL: 1 })
+    expect(EVENT_TYPE).toEqual({ ROAD_RACE: 0, SPORTS_MEET: 1 })
+    expect(EVENT_STATUS).toEqual({ DRAFT: 0, PUBLISHED: 1, FINISHED: 2, OFFLINE: 3 })
+    expect(REGISTRATION_STATUS).toEqual({ PENDING: 0, APPROVED: 1, REJECTED: 2, WITHDRAWN: 3 })
+    expect(RECHECK_STATUS).toEqual({ UNCHECKED: 0, PASSED: 1, FAILED: 2 })
+    expect(PAYMENT_STATUS).toEqual({ UNPAID: 0, PAID: 1, REFUNDED: 2 })
+    expect(CHECKIN_STATUS).toEqual({ NOT_CHECKED_IN: 0, CHECKED_IN: 1 })
+    expect(RESULT_STATUS).toEqual({ DNF: 0, FINISHED: 1, DNS: 2 })
+    expect(MEET_ITEM_TYPE).toEqual({ TRACK: 0, FIELD: 1 })
+    expect(SCHEDULE_STATUS).toEqual({ PENDING: 0, SCHEDULED: 1, IN_PROGRESS: 2, FINISHED: 3 })
+    expect(RUN_RECORD_STATUS).toEqual({ PENDING: 0, APPROVED: 1, REJECTED: 2, ANOMALY: 3 })
+    expect(ANOMALY_TYPE).toEqual({
+      NONE: 0,
+      PACE_OUT_OF_RANGE: 1,
+      CHECKPOINT_MISMATCH: 2,
+      DISTANCE_OUT_OF_RANGE: 3,
+      TIME_WINDOW_INVALID: 4
+    })
+    expect(ANOMALY_HANDLE_STATUS).toEqual({ PENDING: 0, INVALIDATED: 1, RESTORED: 2 })
+    expect(FITNESS_RECORD_STATUS).toEqual({ VALID: 1, RETAKE_PENDING: 2, EXEMPT: 3 })
+    expect(FITNESS_ELIGIBILITY_STATUS).toEqual({
+      NOT_APPLIED: 0,
+      PENDING: 1,
+      APPROVED: 2,
+      REJECTED: 3
+    })
+    expect(NOTICE_STATUS).toEqual({ DRAFT: 0, PUBLISHED: 1, OFFLINE: 2 })
+    expect(FEEDBACK_STATUS).toEqual({ PENDING: 0, REPLIED: 1, CLOSED: 2 })
+  })
+})

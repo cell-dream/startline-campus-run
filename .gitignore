@@ -1,49 +1,33 @@
-# Compiled class file
+# 依赖与构建产物
+node_modules/
+dist/
+target/
+coverage/
+.vite/
 *.class
-
-# Log file
+*.war
+*.jar
 *.log
 
-# BlueJ files
-*.ctxt
+# 本地配置与密钥（禁止提交真实密码 / 令牌）
+db.properties
+.env.local
+.env.*.local
+*.local
+uploads/
 
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
-*.jar
-*.war
-*.nar
-*.ear
-*.zip
-*.tar.gz
-*.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-replay_pid*
-
-# Maven
-target/
-
-# IntelliJ IDEA
+# IDE / 编辑器 / 系统
 .idea/
 *.iml
 *.ipr
 *.iws
-
-# 本地数据库配置（不要提交真实密码）
-db.properties
-
-# 用户上传文件
-uploads/
-
-# Node / Vue
-node_modules/
-dist/
-.vite/
-npm-debug.log*
-
-# 操作系统
+.vscode/
 .DS_Store
 Thumbs.db
+
+# WorkBuddy 项目数据（非产物）
+.workbuddy/
+
+# 临时文件
+npm-debug.log*
+*.tmp

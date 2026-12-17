@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>StartLine 校园体育综合服务平台 — 需求与界面 / 界面原型（第1周 W1-04）</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei","PingFang SC",Arial,sans-serif; color:#1f2d3d; margin:0; font-size:12px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:16px; margin:22px 0 8px; padding-left:9px; border-left:4px solid #2b6cb0; }
+  .sub { color:#6b7c90; font-size:11px; margin-bottom:14px; }
+  .note { background:#f4f8fd; border:1px solid #d7e5f5; border-radius:8px; padding:9px 13px; font-size:11px; line-height:1.7; margin:8px 0 14px; }
+  .legend span { display:inline-block; margin-right:14px; font-size:10px; }
+  .sw { display:inline-block; width:13px; height:11px; vertical-align:-2px; margin-right:4px; border:1px solid #bbb; }
+  .sw-impl { background:#eaf3fb; } .sw-todo { background:repeating-linear-gradient(45deg,#e0e0e0,#e0e0e0 5px,#f4f4f4 5px,#f4f4f4 10px); }
+  table { width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:8px; }
+  th,td { border:1px solid #c9d4e2; padding:5px 7px; text-align:left; vertical-align:top; line-height:1.5; }
+  th { background:#eaf1f9; font-weight:600; }
+  .fig { page-break-inside:avoid; margin:12px 0 18px; }
+  .fig-cap { font-size:12px; font-weight:600; margin-bottom:6px; }
+  .wire { border:2px solid #33475b; border-radius:6px; background:#fff; padding:10px; }
+  .wire-title { background:#33475b; color:#fff; font-size:11px; padding:5px 10px; border-radius:4px 4px 0 0; margin:-10px -10px 9px; }
+  .mock-input { border:1px solid #8899aa; background:#fff; height:21px; border-radius:3px; font-size:9.5px; color:#9aa8b8; padding:2px 6px; line-height:17px; }
+  .mock-btn { border:1px solid #2b6cb0; background:#2b6cb0; color:#fff; border-radius:3px; font-size:9.5px; padding:3px 11px; text-align:center; display:inline-block; }
+  .mock-btn.ghost { background:#fff; color:#2b6cb0; }
+  .todo-block { background:repeating-linear-gradient(45deg,#e6e6e6,#e6e6e6 7px,#f6f6f6 7px,#f6f6f6 14px); border:1px dashed #9aa; color:#777; font-size:9.5px; display:flex; align-items:center; justify-content:center; border-radius:3px; }
+  .tag { display:inline-block; font-size:9px; border-radius:10px; padding:1px 7px; margin-right:3px; white-space:nowrap; }
+  .tag-ok { background:#e6f4ea; color:#1e7e34; } .tag-wait { background:#fff4e0; color:#b8860b; }
+  .tag-no { background:#fdecea; color:#c0392b; } .tag-off { background:#eef0f2; color:#667; }
+  .ann { font-size:9.5px; color:#b0402d; background:#fff6f2; border-left:3px solid #e07b5e; padding:2px 6px; display:block; margin-top:4px; line-height:1.5; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .card { border:1px solid #c9d4e2; border-radius:6px; padding:9px; }
+  .card h4 { margin:0 0 6px; font-size:11px; }
+  label.f { font-size:9.5px; display:block; margin:5px 0 2px; color:#41556b; }
+  .nav { display:flex; gap:9px; background:#2b3a4b; color:#fff; padding:6px 9px; font-size:9.5px; border-radius:4px 4px 0 0; margin:-10px -10px 9px; }
+  .side { width:105px; background:#eef2f7; border:1px solid #ccd6e2; padding:7px; font-size:9.5px; line-height:1.9; }
+  .flex { display:flex; gap:9px; }
+  .mini { font-size:9.5px; color:#6b7c90; line-height:1.6; }
+  .pager { text-align:right; font-size:9.5px; color:#4a5b6e; margin-top:5px; }
+  .center { text-align:center; }
+  .req { font-size:9.5px; color:#2b6cb0; margin:5px 0 0; }
+  .footer { font-size:9.5px; color:#93a3b5; margin-top:18px; border-top:1px solid #ddd; padding-top:6px; }
+</style>
+</head>
+<body>
+
+<h1>StartLine 校园体育综合服务平台 — 需求与界面 / 界面原型</h1>
+<div class="sub">企业应用开发实训 · 第 1 周产物 W1-04 · 2026-12-17 · 依据 GitHub 仓库 main 分支（Vue 3 + Element Plus / Servlet 6 + MySQL 8）编写 · 低保真线框图（工具绘制，非系统截图）</div>
+
+<div class="note">
+  <strong>编写依据</strong>：页面与字段取自仓库 <b>db/startline.sql</b>（14 张表真实字段与状态值）、<b>docs/api.md</b>（接口契约）、<b>README.md</b>（8 大功能模块）与项目前端文档路由（P-01~P-32）；功能编号 F-xx 与需求说明一一对应。<br>
+  <strong>标注约定</strong>：每幅原型标注<strong>字段</strong>（表单/表格列名）、<strong>按钮</strong>（可点击操作）、<strong>提示文案</strong>（校验/错误/结果提示）、<strong>分页</strong>与<strong>状态</strong>。浅蓝底为前端已规划/本期范围，灰色斜纹为后续迭代占位。
+  <div class="legend" style="margin-top:6px">
+    <span><i class="sw sw-impl"></i>本期范围</span>
+    <span><i class="sw sw-todo"></i>后续迭代占位</span>
+    <span class="tag tag-ok">已发布/通过/已签到</span><span class="tag tag-wait">待审核</span>
+    <span class="tag tag-no">已驳回/异常</span><span class="tag tag-off">草稿/已下架</span>
+  </div>
+</div>
+
+<h2>一、页面清单（共 14 个页面，≥ 8）</h2>
+<table>
+  <tr><th style="width:6%">编号</th><th style="width:13%">页面名称</th><th style="width:13%">入口（路由）</th><th style="width:33%">主要元素（字段）</th><th style="width:23%">主要操作（按钮）</th><th style="width:12%">对应功能编号</th></tr>
+  <tr><td>P-01</td><td>登录页</td><td>系统入口 /login</td><td>账号、密码、图形验证码（4 位）、错误提示、演示账号提示</td><td>登录、刷新验证码、跳转注册</td><td>F-02、F-41</td></tr>
+  <tr><td>P-02</td><td>注册页</td><td>登录页「注册」/register</td><td>账号、密码、确认密码、姓名、学号、性别、学院、专业、班级、手机号</td><td>提交注册、字段校验、学院专业联动</td><td>F-01</td></tr>
+  <tr><td>P-03</td><td>赛事列表页</td><td>登录后首页 /events</td><td>搜索框、赛事类型/状态筛选、赛事卡片（名称/地点/报名截止/状态）、分页器</td><td>搜索、筛选、重置、翻页、进详情</td><td>F-07</td></tr>
+  <tr><td>P-04</td><td>赛事详情与报名页</td><td>赛事列表卡片 /events/:id</td><td>赛事信息（t_event）、组别表（t_event_group 距离/名额/费用/性别限制）、紧急联系人、电话、尺码、免责声明</td><td>选组别、提交报名、返回列表</td><td>F-08、F-09</td></tr>
+  <tr><td>P-05</td><td>我的报名页</td><td>个人中心 /my/registrations</td><td>报名列表、参赛号（bib_no）、报名状态（t_registration.status）、签到状态、驳回原因</td><td>查看状态、取消报名（二次确认）</td><td>F-10</td></tr>
+  <tr><td>P-06</td><td>个人中心页</td><td>导航栏 /profile</td><td>头像、姓名、学号、学院、专业、班级、手机号、修改密码</td><td>上传头像、保存资料、修改密码</td><td>F-03、F-04</td></tr>
+  <tr><td>P-07</td><td>检录签到页</td><td>裁判菜单 /referee/checkin</td><td>赛事选择、参赛号/学号输入、签到名单、报名状态、签到状态（t_checkin）</td><td>查询、一键签到核销、刷新名单</td><td>F-12</td></tr>
+  <tr><td>P-08</td><td>成绩录入页</td><td>裁判菜单 /referee/results</td><td>赛事选择、已通过报名列表、枪声成绩(gun_time)、芯片成绩(chip_time)、配速、名次</td><td>录入、修改、公示开关</td><td>F-13</td></tr>
+  <tr><td>P-09</td><td>成绩查询页</td><td>导航栏 /results</td><td>我的成绩、赛事成绩榜、芯片成绩、配速、总排名、组别排名（t_result）</td><td>切换赛事、按组别筛选、查询</td><td>F-14</td></tr>
+  <tr><td>P-10</td><td>后台看板</td><td>管理员入口 /admin/dashboard</td><td>核心指标卡、报名/签到趋势图、待办入口、在线人数</td><td>查看指标、跳转各管理页</td><td>F-38</td></tr>
+  <tr><td>P-11</td><td>赛事管理页</td><td>后台导航 /admin/events</td><td>赛事列表（t_event）、新建/编辑表单、状态、封面上传</td><td>发布、编辑、上下架</td><td>F-07、F-08</td></tr>
+  <tr><td>P-13</td><td>报名审核页</td><td>后台导航 /admin/registrations</td><td>赛事/状态/关键字筛选、报名列表、资格信息、复核结果列、驳回原因</td><td>审核通过、驳回（二次确认）、复核</td><td>F-11</td></tr>
+  <tr><td>P-19</td><td>跑步记录审核页</td><td>后台导航 /admin/run/records</td><td>待审核记录（t_run_record）、里程/时长/配速/打卡序列、状态、异常说明</td><td>通过、驳回（填原因）、批量驳回</td><td>F-28、F-29</td></tr>
+  <tr><td>P-21</td><td>长跑记录页</td><td>学生菜单 /run</td><td>任务进度卡、路线与打卡点、提交记录表单、审核状态</td><td>提交跑步记录、查看进度</td><td>F-27、F-30</td></tr>
+  <tr><td>P-31</td><td>我的体测成绩页</td><td>学生菜单 /my/fitness</td><td>项目/原始值/单位/得分（t_fitness_record）、等级、总分、补测资格、二维码</td><td>查询成绩、出示二维码</td><td>F-34、F-35</td></tr>
+</table>
+<div class="mini">页面编号沿用整合文档 P-01~P-32 体系；本清单为第 1 周原型覆盖的 14 个核心页面，四类必备页面（登录 / 列表 / 详情 / 后台）均已包含，且每个页面均对应到 F-xx 功能编号。</div>
+
+<h2>二、原型图（共 5 幅，≥ 4：登录 / 列表 / 详情 / 后台 / 检录各 ≥1）</h2>
+
+<div class="fig">
+  <div class="fig-cap">图 3.5.1　P-01 登录页（字段 / 按钮 / 提示文案 / 校验标注）　对应 F-02、F-41</div>
+  <div class="wire">
+    <div class="grid2">
+      <div class="card">
+        <h4>登录表单（Element Plus el-form）</h4>
+        <label class="f">账号（学号 / 用户名）*　placeholder：请输入学号或用户名</label>
+        <div class="mock-input">请输入学号或用户名</div>
+        <label class="f">密码 *　placeholder：请输入密码</label>
+        <div class="mock-input">请输入密码</div>
+        <label class="f">图形验证码（4 位）*　点击图片刷新</label>
+        <div class="flex"><div class="mock-input" style="flex:1">请输入 4 位验证码</div><div class="todo-block" style="width:100px">验证码图片</div></div>
+        <div style="margin-top:11px"><span class="mock-btn" style="width:100%">登 录</span></div>
+        <span class="ann">错误提示：账号或密码错误 / 验证码错误或已过期（用户名与密码不区分，防账号枚举）；空值与验证码非 4 位由前端红字提示，不提交。</span>
+      </div>
+      <div class="card">
+        <h4>品牌区 / 演示账号</h4>
+        <div class="center" style="padding:6px 0"><strong style="font-size:17px">StartLine</strong><div class="mini">校园体育综合服务平台</div></div>
+        <div class="mini" style="line-height:1.9">演示账号（密码 123456，取自 db/startline.sql）<br>管理员 admin（王老师，role=1）<br>裁判 referee（李裁判，role=2）<br>学生 20250101（陈晨，role=0）</div>
+        <div class="mini" style="margin-top:8px">注册入口 → /register（F-01）</div>
+        <div class="todo-block" style="height:56px;margin-top:8px">找回密码（后续迭代占位）</div>
+      </div>
+    </div>
+    <div class="mini" style="margin-top:7px"><strong>状态/跳转</strong>：登录成功按 role 跳转（0→赛事列表、2→检录签到、1→后台看板）；带 redirect 参数回跳原页；Session 保存登录态。<b>分页</b>：本页为表单页，无分页。</div>
+    <p class="req">界面 ↔ 需求：F-02 用户登录（图形验证码）、F-41 角色权限拦截。</p>
+  </div>
+</div>
+
+<div class="fig">
+  <div class="fig-cap">图 3.5.2　P-03 赛事列表页（筛选字段 / 状态标签 / 分页）　对应 F-07</div>
+  <div class="wire">
+    <div class="wire-title">赛事中心　/events　（登录后可见，Vue 3 + Element Plus el-table）</div>
+    <div style="font-size:10px;margin-bottom:7px">
+      搜索：<span class="mock-input" style="width:140px;display:inline-block">赛事名称关键字</span>
+      类型：<span class="mock-input" style="width:100px;display:inline-block">全部▾</span>
+      状态：<span class="mock-input" style="width:100px;display:inline-block">已发布▾</span>
+      <span class="mock-btn" style="display:inline-block">查询</span>
+      <span class="mock-btn ghost" style="display:inline-block">重置</span>
+    </div>
+    <table>
+      <tr><th style="width:26%">赛事名称</th><th style="width:10%">类型</th><th style="width:20%">地点</th><th style="width:18%">报名截止</th><th style="width:12%">状态</th><th style="width:14%">操作</th></tr>
+      <tr><td>2026校园冬季路跑赛</td><td>路跑</td><td>学校田径场—环湖路</td><td>2026-12-18 18:00</td><td><span class="tag tag-ok">已发布</span></td><td><span class="mock-btn ghost" style="display:inline-block">查看详情</span></td></tr>
+      <tr><td>2027春季运动会</td><td>运动会</td><td>学校田径场</td><td>2027-03-20 18:00</td><td><span class="tag tag-ok">已发布</span></td><td><span class="mock-btn ghost" style="display:inline-block">查看详情</span></td></tr>
+      <tr><td>阳光长跑冬季打卡任务</td><td>阳光长跑</td><td>校园环线</td><td>2026-12-31 23:59</td><td><span class="tag tag-ok">已发布</span></td><td><span class="mock-btn ghost" style="display:inline-block">查看详情</span></td></tr>
+      <tr><td>2026年国家学生体质健康测试</td><td>体测活动</td><td>体育馆</td><td>2026-12-10 18:00</td><td><span class="tag tag-no">已结束</span></td><td><span class="mock-btn ghost" style="display:inline-block">查看详情</span></td></tr>
+      <tr><td>2026校园迎新健康跑</td><td>路跑</td><td>校园中心广场</td><td>2026-09-05 18:00</td><td><span class="tag tag-no">已结束</span></td><td><span class="mock-btn ghost" style="display:inline-block">查看详情</span></td></tr>
+    </table>
+    <div class="pager">共 5 条　每页 10 条　1　[上一页] [下一页]　跳至 __ 页</div>
+    <span class="ann">提示：状态取 t_event.status（0草稿/1已发布/2已结束/3已下架）；名额不在本页计算，进入详情页查看组别剩余名额。</span>
+    <p class="req">界面 ↔ 需求：F-07 赛事列表、筛选与分页（GET /api/events）。</p>
+  </div>
+</div>
+
+<div class="fig">
+  <div class="fig-cap">图 3.5.3　P-04 赛事详情与报名页（详情字段 + 组别表单 + 状态）　对应 F-08、F-09</div>
+  <div class="wire">
+    <div class="card" style="margin-bottom:8px">
+      <h4>赛事信息（t_event）— 2026校园冬季路跑赛</h4>
+      <div class="mini">类型：路跑　|　地点：学校田径场—环湖路　|　比赛日期：2026-12-20　|　报名窗口：2026-12-01 08:00 ~ 2026-12-18 18:00　|　状态：<span class="tag tag-ok">已发布</span></div>
+    </div>
+    <table>
+      <tr><th>组别（t_event_group）</th><th>距离</th><th>名额</th><th>已报</th><th>费用</th><th>性别限制</th><th>选择</th><th>状态</th></tr>
+      <tr><td>男子10公里</td><td>10.00 km</td><td>100</td><td>1</td><td>¥30.00</td><td>限男</td><td><span class="mock-btn ghost" style="display:inline-block">选择</span></td><td><span class="tag tag-ok">可报名</span></td></tr>
+      <tr><td>女子5公里</td><td>5.00 km</td><td>100</td><td>1</td><td>¥20.00</td><td>限女</td><td><span class="mock-btn ghost" style="display:inline-block">选择</span></td><td><span class="tag tag-ok">可报名</span></td></tr>
+      <tr><td>欢乐跑3公里</td><td>3.00 km</td><td>200</td><td>1</td><td>¥0.00</td><td>不限</td><td><span class="mock-btn ghost" style="display:inline-block">选择</span></td><td><span class="tag tag-ok">可报名</span></td></tr>
+    </table>
+    <div class="flex" style="margin-top:8px">
+      <div style="flex:1">
+        <label class="f">紧急联系人 *</label><div class="mock-input">请输入姓名</div>
+        <label class="f">联系电话 *</label><div class="mock-input">请输入手机号</div>
+      </div>
+      <div style="flex:1">
+        <label class="f">服装尺码</label><div class="mock-input">S / M / L / XL ▾</div>
+        <label class="f">免责声明 *</label><span class="mini"><input type="checkbox" checked> 我已阅读并同意《参赛免责声明》</span>
+      </div>
+    </div>
+    <div style="margin-top:9px"><span class="mock-btn" style="display:inline-block">提交报名</span> <span class="mock-btn ghost" style="display:inline-block">返回列表</span></div>
+    <span class="ann">提示：名额（signed_count ≤ quota）与性别限制由后端二次校验；不满足条件组别禁用并标注原因；重复报名（uk_reg_event_user）拦截；提交防重复点击。<b>分页</b>：组别以卡片列示，无分页。</span>
+    <p class="req">界面 ↔ 需求：F-08 赛事详情与组别名额展示（GET /api/events/{id}）、F-09 在线报名与约束校验（POST /api/registrations）。</p>
+  </div>
+</div>
+
+<div class="fig">
+  <div class="fig-cap">图 3.5.4　P-10 后台看板（管理员页：指标卡 + 图表占位 + 待办）　对应 F-38</div>
+  <div class="wire">
+    <div class="nav"><span>StartLine 管理后台</span><span>赛事</span><span>报名审核</span><span>学生</span><span>长跑</span><span>运动会</span><span>体测</span><span>统计</span><span style="margin-left:auto">admin ▾ [退出]</span></div>
+    <div class="flex">
+      <div class="side">■ 后台看板<br>赛事管理<br>组别管理<br>报名审核<br>学生管理<br>学院专业<br>长跑任务<br>记录审核<br>赛程编排<br>成绩公示<br>体测项目</div>
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:600;margin-bottom:6px">核心指标（实时）</div>
+        <div class="flex" style="margin-bottom:8px">
+          <div class="card" style="flex:1"><div class="mini">进行中赛事</div><div style="font-size:19px;font-weight:700">3</div></div>
+          <div class="card" style="flex:1"><div class="mini">报名总数</div><div style="font-size:19px;font-weight:700">8</div></div>
+          <div class="card" style="flex:1"><div class="mini">待审核报名</div><div style="font-size:19px;font-weight:700;color:#b8860b">1</div></div>
+          <div class="card" style="flex:1"><div class="mini">当前在线</div><div style="font-size:19px;font-weight:700">—</div></div>
+        </div>
+        <div class="grid2">
+          <div class="todo-block" style="height:88px">图表占位：报名 / 签到趋势（ECharts，后续接入）</div>
+          <div class="todo-block" style="height:88px">图表占位：组别 / 学院分布（ECharts，后续接入）</div>
+        </div>
+        <div style="font-size:10px;font-weight:600;margin:8px 0 5px">待办入口</div>
+        <div class="flex">
+          <span class="mock-btn ghost" style="display:inline-block">去审核报名（1）</span>
+          <span class="mock-btn ghost" style="display:inline-block">处理异常记录（2）</span>
+          <span class="mock-btn ghost" style="display:inline-block">补测资格审核</span>
+        </div>
+      </div>
+    </div>
+    <span class="ann">权限：仅管理员（role=1，账号 admin）可见；学生访问 403；未登录重定向 /login。<b>分页</b>：看板为汇总页，无分页；下钻列表按每页 10 条。</span>
+    <p class="req">界面 ↔ 需求：F-38 后台数据看板（GET /api/admin/stats）；指标数值取自 db/startline.sql 初始数据。</p>
+  </div>
+</div>
+
+<div class="fig">
+  <div class="fig-cap">图 3.5.5　P-07 检录签到页（裁判/录入员：查询字段 + 核销按钮 + 状态）　对应 F-12</div>
+  <div class="wire">
+    <div class="wire-title">P-07 检录签到　赛事：2026校园冬季路跑赛 ▾　（账号 referee）</div>
+    <div style="font-size:10px;margin-bottom:7px">
+      参赛号 / 学号：<span class="mock-input" style="width:150px;display:inline-block">输入后自动查询</span>
+      <span class="mock-btn" style="display:inline-block">查询</span>
+      <span class="mock-btn ghost" style="display:inline-block">一键签到核销</span>
+      <span class="mini">接口：POST /api/referee/checkin</span>
+    </div>
+    <table>
+      <tr><th>学号</th><th>姓名</th><th>组别</th><th>参赛号</th><th>报名状态</th><th>签到状态</th><th>操作</th></tr>
+      <tr><td>20250101</td><td>陈晨</td><td>男子10公里</td><td>A1001</td><td><span class="tag tag-ok">已通过</span></td><td><span class="tag tag-ok">已签到</span></td><td>—</td></tr>
+      <tr><td>20250102</td><td>林悦</td><td>女子5公里</td><td>A1002</td><td><span class="tag tag-ok">已通过</span></td><td><span class="tag tag-wait">未签到</span></td><td><span class="mock-btn ghost" style="display:inline-block">核销</span></td></tr>
+      <tr><td>20250103</td><td>周浩</td><td>欢乐跑3公里</td><td>A1003</td><td><span class="tag tag-wait">待审核</span></td><td><span class="tag tag-no">无资格</span></td><td>—</td></tr>
+      <tr><td>20250104</td><td>赵敏</td><td>男子10公里</td><td>A1004</td><td><span class="tag tag-no">已驳回</span></td><td><span class="tag tag-no">无资格</span></td><td>—</td></tr>
+    </table>
+    <div class="pager">共 4 条　每页 10 条　1　[上一页] [下一页]</div>
+    <span class="ann">四类异常提示：未报名 / 未审核通过 / 已签到 / 组别不符；核销后名单自动刷新、输入框清空并聚焦。签到状态取 t_checkin.status（0未签到 / 1已签到）。</span>
+    <p class="req">界面 ↔ 需求：F-12 一键签到核销与签到名单（POST /api/referee/checkin）。</p>
+  </div>
+</div>
+
+<div class="footer">StartLine 第 1 周界面原型 W1-04　·　页面清单 14 项（≥8）　·　原型图 5 幅（≥4，含登录 / 列表 / 详情 / 后台 / 检录）　·　每页均对应 F-xx 功能编号　·　字段与状态依据 GitHub 仓库 main 分支 db/startline.sql 与 docs/api.md</div>
+
+</body>
+</html>

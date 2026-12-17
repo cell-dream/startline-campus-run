@@ -1,13 +1,20 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
+import '@/styles/index.scss'
 import App from './App.vue'
 import router from './router'
-import './style.css'
+import { useUserStore } from '@/stores/user'
 
-createApp(App)
-  .use(createPinia())
-  .use(router)
-  .use(ElementPlus)
-  .mount('#app')
+const app = createApp(App)
+const pinia = createPinia()
+
+app.use(pinia)
+app.use(router)
+app.use(ElementPlus, { locale: zhCn })
+
+useUserStore(pinia).bindStorageSync()
+
+app.mount('#app')
