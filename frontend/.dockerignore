@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+.vite
+.git
+.github
+tests
+*.md
+*.log
+.env.local
+.env.*.local
+Dockerfile
+.dockerignore

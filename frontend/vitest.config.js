@@ -1,0 +1,34 @@
+import { fileURLToPath, URL } from 'node:url'
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [vue()],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url))
+    }
+  },
+  test: {
+    environment: 'jsdom',
+    environmentOptions: {
+      jsdom: {
+        url: 'http://localhost/'
+      }
+    },
+    setupFiles: ['./tests/setup.js'],
+    include: ['tests/unit/**/*.spec.js', 'tests/component/**/*.spec.js'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      reportsDirectory: './coverage',
+      include: [
+        'src/utils/**/*.js',
+        'src/constants/**/*.js',
+        'src/composables/**/*.js',
+        'src/router/**/*.js',
+        'src/stores/**/*.js'
+      ]
+    }
+  }
+})

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.local
+.env.local
+.env.*.local
+.DS_Store
+npm-debug.log*
