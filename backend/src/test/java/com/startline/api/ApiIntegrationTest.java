@@ -13,6 +13,9 @@ import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -26,6 +29,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -128,12 +132,12 @@ public class ApiIntegrationTest {
     @Test
     public void test03_refreshTokenRotation() throws Exception {
         String captchaKey = captchaKey();
-        String code = peekCaptcha(captchaKey);
+        int captchaX = peekCaptchaTargetX(captchaKey);
         Map<String, Object> loginBody = new LinkedHashMap<>();
         loginBody.put("username", "20250102");
         loginBody.put("password", "123456");
         loginBody.put("captchaKey", captchaKey);
-        loginBody.put("captchaCode", code);
+        loginBody.put("captchaX", captchaX);
         HttpResponse<String> loginResp = post("/auth/login", loginBody, null);
         assertEquals(0, code(json(loginResp)));
         Map<String, Object> tokens = data(json(loginResp));
@@ -471,11 +475,79 @@ public class ApiIntegrationTest {
         assertEquals('K', (char) template.body()[1]);
     }
 
-    private static String peekCaptcha(String key) throws Exception {
+    @Test
+    public void test09_sliderCaptchaContractAndTolerance() throws Exception {
+        HttpResponse<String> captchaResp = get("/auth/captcha", null);
+        assertEquals(0, code(json(captchaResp)));
+        Map<String, Object> captcha = data(json(captchaResp));
+        String bgImage = String.valueOf(captcha.get("bgImage"));
+        String pieceImage = String.valueOf(captcha.get("pieceImage"));
+        assertTrue(bgImage.startsWith("data:image/png;base64,"));
+        assertTrue(pieceImage.startsWith("data:image/png;base64,"));
+        BufferedImage bg = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(
+                bgImage.substring("data:image/png;base64,".length()))));
+        BufferedImage piece = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(
+                pieceImage.substring("data:image/png;base64,".length()))));
+        assertNotNull(bg);
+        assertNotNull(piece);
+        assertEquals(300, bg.getWidth());
+        assertEquals(160, bg.getHeight());
+        assertEquals(46, piece.getWidth());
+        assertEquals(46, piece.getHeight());
+        assertEquals(0, piece.getRGB(0, 0) >>> 24);
+        assertEquals(300, ((Number) captcha.get("bgWidth")).intValue());
+        assertEquals(160, ((Number) captcha.get("bgHeight")).intValue());
+        assertEquals(46, ((Number) captcha.get("pieceSize")).intValue());
+        int pieceY = ((Number) captcha.get("pieceY")).intValue();
+        assertTrue(pieceY >= 0 && pieceY <= 160 - 46);
+        assertFalse(captcha.containsKey("targetX"));
+        String key = (String) captcha.get("captchaKey");
+        int targetX = peekCaptchaTargetX(key);
+
+        // 超出 ±5 逻辑像素容差失败，且该验证码立即失效
+        Map<String, Object> wrong = new LinkedHashMap<>();
+        wrong.put("username", "admin");
+        wrong.put("password", "123456");
+        wrong.put("captchaKey", key);
+        wrong.put("captchaX", targetX + 6);
+        HttpResponse<String> wrongResp = post("/auth/login", wrong, null);
+        assertEquals(2001, code(json(wrongResp)));
+
+        Map<String, Object> reuse = new LinkedHashMap<>();
+        reuse.put("username", "admin");
+        reuse.put("password", "123456");
+        reuse.put("captchaKey", key);
+        reuse.put("captchaX", targetX);
+        HttpResponse<String> reuseResp = post("/auth/login", reuse, null);
+        assertEquals(2001, code(json(reuseResp)));
+
+        // 容差边界内（±5）允许登录
+        String nextKey = captchaKey();
+        int nextTarget = peekCaptchaTargetX(nextKey);
+        Map<String, Object> edge = new LinkedHashMap<>();
+        edge.put("username", "admin");
+        edge.put("password", "123456");
+        edge.put("captchaKey", nextKey);
+        edge.put("captchaX", nextTarget + 5);
+        HttpResponse<String> edgeResp = post("/auth/login", edge, null);
+        assertEquals(0, code(json(edgeResp)));
+
+        // 缺少 captchaX 时不能登录
+        String noXKey = captchaKey();
+        Map<String, Object> missing = new LinkedHashMap<>();
+        missing.put("username", "admin");
+        missing.put("password", "123456");
+        missing.put("captchaKey", noXKey);
+        HttpResponse<String> missingResp = post("/auth/login", missing, null);
+        assertEquals(2001, code(json(missingResp)));
+    }
+
+    private static int peekCaptchaTargetX(String key) throws Exception {
         ClassLoader loader = webContext.getServletContext().getClassLoader();
         Class<?> clazz = loader.loadClass("com.startline.api.controller.AuthServlet");
-        Object code = clazz.getMethod("peekCode", String.class).invoke(null, key);
-        return (String) code;
+        Object target = clazz.getMethod("peekTargetX", String.class).invoke(null, key);
+        assertNotNull("验证码目标坐标不存在", target);
+        return ((Number) target).intValue();
     }
 
     private static String captchaKey() throws Exception {
@@ -486,12 +558,12 @@ public class ApiIntegrationTest {
 
     private static HttpResponse<String> loginRaw(String username, String password) throws Exception {
         String key = captchaKey();
-        String captchaCode = peekCaptcha(key);
+        int captchaX = peekCaptchaTargetX(key);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("username", username);
         body.put("password", password);
         body.put("captchaKey", key);
-        body.put("captchaCode", captchaCode);
+        body.put("captchaX", captchaX);
         return post("/auth/login", body, null);
     }
 

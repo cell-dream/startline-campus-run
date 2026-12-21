@@ -57,7 +57,7 @@ backend/
    │  │  ├─ JwtFilter.java        # 解析 Authorization，注入用户上下文
    │  │  ├─ RoleFilter.java       # 按路径前缀校验角色
    │  │  ├─ PasswordUtil.java     # SHA-256(salt + 明文)
-   │  │  └─ CaptchaUtil.java      # 图形验证码
+   │  │  └─ CaptchaUtil.java      # 滑块拼图验证码
    │  ├─ controller/              # 按业务域分子包；只做参数接收、调 service、写响应
    │  │  ├─ system/               # HealthController, AuthController, StudentAdminController, OrgAdminController
    │  │  ├─ event/                # EventController, EventAdminController, GroupAdminController,
@@ -216,7 +216,7 @@ sys_user 1─n sys_notice(发布) / sys_survey_answer / meet_feedback / sys_logi
 | 状态双校验 | JwtFilter 校验签名后回查 `sys_user.status`；账号被禁用立即返回 401，不依赖令牌剩余时间 |
 | 改密 | `PUT /api/auth/password` 成功后将该用户全部未过期 jti 加入黑名单 |
 | 语义 | 缺失 / 无效 / 过期 / 黑名单 → 401；角色不符 → 403 |
-| 图形验证码 | 登录前获取（captchaKey + 图片），5 分钟有效、一次性校验 |
+| 滑块验证码 | 登录前获取（captchaKey + 背景图/拼图块 + 逻辑尺寸），5 分钟有效、一次性校验，允许 ±5 逻辑像素误差 |
 
 > Session 仅保留在线人数统计与登录日志用途（Listener），**业务认证一律走 JWT**；服务端无会话状态，便于容器水平扩展与后续客户端接入。
 

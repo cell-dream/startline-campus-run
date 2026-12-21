@@ -52,7 +52,7 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
   - `role = 1` 赛事管理员：可访问全部 `/admin/*`，以及 `/referee/*`。
   - `role = 2` 裁判/检录员：可访问 `/referee/*`，以及 `/admin/fitness/projects`、`/admin/fitness/standards`（GET）和 `/admin/fitness/records*`（GET/POST/导入/重算）。
 - 未认证/令牌失效：HTTP 401 + `code = 1002`；权限不足：HTTP 403 + `code = 1003`。
-- 密码使用盐值 SHA-256 存储；登录支持用户名或学号，图形验证码一次性使用、5 分钟过期。
+- 密码使用盐值 SHA-256 存储；登录支持用户名或学号，滑块拼图验证码一次性使用、5 分钟过期；每次登录尝试无论成功失败都会消耗当前验证码。
 
 ### 错误码
 
@@ -90,8 +90,8 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/auth/captcha` | 获取图形验证码，返回 `{ captchaKey, image }`（`image` 为 `data:image/png;base64,...`） |
-| POST | `/api/auth/login` | 请求 `{ username, password, captchaKey, captchaCode }`（账号支持用户名或学号）；返回 `{ accessToken, refreshToken, expiresIn, user }` |
+| GET | `/api/auth/captcha` | 获取滑块拼图验证码，返回 `{ captchaKey, bgImage, pieceImage, bgWidth, bgHeight, pieceSize, pieceY }`（图片为 `data:image/png;base64,...`，目标横坐标不返回） |
+| POST | `/api/auth/login` | 请求 `{ username, password, captchaKey, captchaX }`，`captchaX` 为拼图块左边缘逻辑横坐标整数（范围 `0 ~ bgWidth - pieceSize`，后端允许 ±5 误差）；账号支持用户名或学号；返回 `{ accessToken, refreshToken, expiresIn, user }` |
 | POST | `/api/auth/refresh` | 请求 `{ refreshToken }`；返回 `{ accessToken, refreshToken, expiresIn, user }`，旧 refreshToken 失效 |
 | POST | `/api/auth/logout` | 退出登录，请求体可带 `{ refreshToken }`；当前 accessToken 与 refreshToken 加入黑名单 |
 | POST | `/api/auth/register` | 学生注册。请求 `{ username, password, realName, studentNo, gender, collegeId, majorId, className, phone }`，返回用户信息（不含密码/盐） |

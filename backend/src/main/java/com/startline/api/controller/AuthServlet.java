@@ -15,9 +15,15 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.Part;
 
 import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -28,24 +34,29 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 认证域接口：验证码、注册、登录、刷新、注销、个人资料、改密与头像上传。 */
+/** 认证域接口：滑块验证码、注册、登录、刷新、注销、个人资料、改密与头像上传。 */
 @WebServlet(urlPatterns = {"/auth/captcha", "/auth/login", "/auth/register", "/auth/refresh", "/auth/logout",
         "/auth/me", "/auth/password", "/auth/avatar"})
 @MultipartConfig(maxFileSize = 5 * 1024 * 1024, maxRequestSize = 6 * 1024 * 1024)
 public class AuthServlet extends BaseApiServlet {
 
-    private static final String CAPTCHA_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Map<String, CaptchaEntry> CAPTCHAS = new ConcurrentHashMap<>();
     private static final long CAPTCHA_TTL_MS = 5 * 60 * 1000L;
+    private static final int BG_WIDTH = 300;
+    private static final int BG_HEIGHT = 160;
+    private static final int PIECE_SIZE = 46;
+    private static final int MAX_PIECE_X = BG_WIDTH - PIECE_SIZE;
+    private static final int MIN_TARGET_X = 80;
+    private static final int TOLERANCE = 5;
 
-    private record CaptchaEntry(String code, long expireAt) {
+    private record CaptchaEntry(int targetX, long expireAt) {
     }
 
-    /** 仅供同进程自动化测试读取验证码，不对外暴露。 */
-    public static String peekCode(String captchaKey) {
+    /** 仅供同进程自动化测试读取目标横坐标，不对外暴露。 */
+    public static Integer peekTargetX(String captchaKey) {
         CaptchaEntry entry = captchaKey == null ? null : CAPTCHAS.get(captchaKey);
-        return entry == null || entry.expireAt() < System.currentTimeMillis() ? null : entry.code();
+        return entry == null || entry.expireAt() < System.currentTimeMillis() ? null : entry.targetX();
     }
 
     @Override
@@ -116,45 +127,119 @@ public class AuthServlet extends BaseApiServlet {
     private Map<String, Object> captcha() {
         long now = System.currentTimeMillis();
         CAPTCHAS.entrySet().removeIf(entry -> entry.getValue().expireAt() < now);
-        StringBuilder code = new StringBuilder();
-        for (int i = 0; i < 4; i++) {
-            code.append(CAPTCHA_CHARS.charAt(RANDOM.nextInt(CAPTCHA_CHARS.length())));
-        }
+        int targetX = MIN_TARGET_X + RANDOM.nextInt(MAX_PIECE_X - MIN_TARGET_X - 24 + 1);
+        int pieceY = 24 + RANDOM.nextInt(60);
         String key = UUID.randomUUID().toString().replace("-", "");
-        String text = code.toString();
-        CAPTCHAS.put(key, new CaptchaEntry(text, now + CAPTCHA_TTL_MS));
+        CAPTCHAS.put(key, new CaptchaEntry(targetX, now + CAPTCHA_TTL_MS));
+
+        BufferedImage background = drawCaptchaBackground();
+        BufferedImage bgWithHole = copyImage(background);
+        BufferedImage piece = cutPiece(background, targetX, pieceY);
+        punchHole(bgWithHole, targetX, pieceY);
+
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("captchaKey", key);
-        data.put("image", "data:image/png;base64," + drawCaptcha(text));
+        data.put("bgImage", "data:image/png;base64," + encodePng(bgWithHole));
+        data.put("pieceImage", "data:image/png;base64," + encodePng(piece));
+        data.put("bgWidth", BG_WIDTH);
+        data.put("bgHeight", BG_HEIGHT);
+        data.put("pieceSize", PIECE_SIZE);
+        data.put("pieceY", pieceY);
         return data;
     }
 
-    private String drawCaptcha(String code) {
-        int width = 104;
-        int height = 38;
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+    private BufferedImage drawCaptchaBackground() {
+        BufferedImage image = new BufferedImage(BG_WIDTH, BG_HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         try {
-            g.setColor(new Color(248, 250, 252));
-            g.fillRect(0, 0, width, height);
-            for (int i = 0; i < 8; i++) {
-                g.setColor(new Color(150 + RANDOM.nextInt(90), 160 + RANDOM.nextInt(80),
-                        170 + RANDOM.nextInt(80)));
-                int x1 = RANDOM.nextInt(width);
-                int y1 = RANDOM.nextInt(height);
-                g.drawLine(x1, y1, x1 + RANDOM.nextInt(40) - 20, y1 + RANDOM.nextInt(24) - 12);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setPaint(new GradientPaint(0, 0, new Color(15, 118, 110), BG_WIDTH, BG_HEIGHT,
+                    new Color(59, 130, 246)));
+            g.fillRect(0, 0, BG_WIDTH, BG_HEIGHT);
+            for (int i = 0; i < 14; i++) {
+                g.setColor(new Color(255, 255, 255, 18 + RANDOM.nextInt(38)));
+                int size = 18 + RANDOM.nextInt(64);
+                int x = RANDOM.nextInt(BG_WIDTH) - size / 2;
+                int y = RANDOM.nextInt(BG_HEIGHT) - size / 2;
+                if (RANDOM.nextBoolean()) {
+                    g.fillOval(x, y, size, size);
+                } else {
+                    g.fillRoundRect(x, y, size + 18, Math.max(12, size / 2), 12, 12);
+                }
             }
-            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 24));
-            for (int i = 0; i < code.length(); i++) {
-                g.setColor(new Color(20 + RANDOM.nextInt(120), 40 + RANDOM.nextInt(100),
-                        40 + RANDOM.nextInt(100)));
-                int x = 10 + i * 23 + RANDOM.nextInt(4);
-                int y = 28 + RANDOM.nextInt(6) - 3;
-                g.drawString(String.valueOf(code.charAt(i)), x, y);
+            g.setStroke(new BasicStroke(2f));
+            for (int i = 0; i < 6; i++) {
+                g.setColor(new Color(255, 255, 255, 30 + RANDOM.nextInt(40)));
+                int x1 = RANDOM.nextInt(BG_WIDTH);
+                int y1 = RANDOM.nextInt(BG_HEIGHT);
+                g.drawLine(x1, y1, x1 + RANDOM.nextInt(160) - 80, y1 + RANDOM.nextInt(100) - 50);
             }
         } finally {
             g.dispose();
         }
+        return image;
+    }
+
+    private BufferedImage copyImage(BufferedImage source) {
+        BufferedImage copy = new BufferedImage(source.getWidth(), source.getHeight(), source.getType());
+        Graphics2D g = copy.createGraphics();
+        try {
+            g.drawImage(source, 0, 0, null);
+        } finally {
+            g.dispose();
+        }
+        return copy;
+    }
+
+    private BufferedImage cutPiece(BufferedImage background, int targetX, int pieceY) {
+        BufferedImage piece = new BufferedImage(PIECE_SIZE, PIECE_SIZE, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = piece.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Shape shape = pieceShape();
+            g.setClip(shape);
+            g.drawImage(background, -targetX, -pieceY, null);
+            g.setClip(null);
+            g.setColor(new Color(255, 255, 255, 230));
+            g.setStroke(new BasicStroke(1.6f));
+            g.draw(shape);
+        } finally {
+            g.dispose();
+        }
+        return piece;
+    }
+
+    private void punchHole(BufferedImage background, int targetX, int pieceY) {
+        Graphics2D g = background.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Shape shape = translatedPieceShape(targetX, pieceY);
+            g.setColor(new Color(15, 23, 42, 105));
+            g.fill(shape);
+            g.setColor(new Color(255, 255, 255, 180));
+            g.setStroke(new BasicStroke(1.4f));
+            g.draw(shape);
+        } finally {
+            g.dispose();
+        }
+    }
+
+    private Shape pieceShape() {
+        Area area = new Area(new RoundRectangle2D.Double(8, 8, 30, 30, 6, 6));
+        area.add(new Area(new Ellipse2D.Double(16, 2, 14, 14)));
+        area.add(new Area(new Ellipse2D.Double(31, 16, 14, 14)));
+        area.subtract(new Area(new Ellipse2D.Double(1, 16, 14, 14)));
+        area.subtract(new Area(new Ellipse2D.Double(16, 31, 14, 14)));
+        return area;
+    }
+
+    private Shape translatedPieceShape(int dx, int dy) {
+        Area area = new Area(pieceShape());
+        area.transform(java.awt.geom.AffineTransform.getTranslateInstance(dx, dy));
+        return area;
+    }
+
+    private String encodePng(BufferedImage image) {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             ImageIO.write(image, "png", out);
             return Base64.getEncoder().encodeToString(out.toByteArray());
@@ -163,16 +248,49 @@ public class AuthServlet extends BaseApiServlet {
         }
     }
 
-    private void verifyCaptcha(String captchaKey, String captchaCode) {
-        if (!ApiUtil.hasText(captchaKey) || !ApiUtil.hasText(captchaCode)) {
-            throw ApiException.business("请输入验证码");
+    private void verifyCaptcha(String captchaKey, Map<String, Object> body) {
+        if (!ApiUtil.hasText(captchaKey)) {
+            throw ApiException.business("请先拖动滑块完成拼图");
         }
         CaptchaEntry entry = CAPTCHAS.remove(captchaKey.trim());
         if (entry == null || entry.expireAt() < System.currentTimeMillis()) {
             throw ApiException.business("验证码已过期，请刷新后重试");
         }
-        if (!entry.code().equalsIgnoreCase(captchaCode.trim())) {
-            throw ApiException.business("验证码错误");
+        Integer captchaX = parseCaptchaX(body);
+        if (captchaX == null) {
+            throw ApiException.business("请先拖动滑块完成拼图");
+        }
+        if (captchaX < 0 || captchaX > MAX_PIECE_X) {
+            throw ApiException.badRequest("滑块验证坐标不合法");
+        }
+        if (Math.abs(captchaX - entry.targetX()) > TOLERANCE) {
+            throw ApiException.business("拼图验证失败，请重新拖动滑块");
+        }
+    }
+
+    private Integer parseCaptchaX(Map<String, Object> body) {
+        Object raw = body == null ? null : body.get("captchaX");
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number number) {
+            double value = number.doubleValue();
+            if (Double.isNaN(value) || Double.isInfinite(value) || value != Math.rint(value)) {
+                throw ApiException.badRequest("滑块验证坐标必须为整数");
+            }
+            if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+                throw ApiException.badRequest("滑块验证坐标不合法");
+            }
+            return (int) value;
+        }
+        String text = String.valueOf(raw).trim();
+        if (text.isEmpty()) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw ApiException.badRequest("滑块验证坐标必须为整数");
         }
     }
 
@@ -183,7 +301,7 @@ public class AuthServlet extends BaseApiServlet {
         if (username.isEmpty() || password.isEmpty()) {
             throw ApiException.badRequest("请输入账号和密码");
         }
-        verifyCaptcha(Values.str(body, "captchaKey"), Values.str(body, "captchaCode"));
+        verifyCaptcha(Values.str(body, "captchaKey"), body);
         ApiStore store = ApiStore.get();
         Map<String, Object> user = store.findBy("users", "username", username);
         if (user == null) {

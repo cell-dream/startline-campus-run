@@ -246,7 +246,7 @@ CREATE TABLE t_meet_schedule (
   raw_score DECIMAL(10,2) NULL DEFAULT NULL COMMENT '原始成绩',
   converted_score DECIMAL(10,2) NULL DEFAULT NULL COMMENT '换算后成绩',
   score_text VARCHAR(32) NULL DEFAULT NULL COMMENT '成绩展示文本',
-  rank INT NULL DEFAULT NULL COMMENT '名次',
+  `rank` INT NULL DEFAULT NULL COMMENT '名次',
   record_broken TINYINT NOT NULL DEFAULT 0 COMMENT '1破纪录',
   has_result TINYINT NOT NULL DEFAULT 0 COMMENT '1已录入成绩',
   remark VARCHAR(255) NULL DEFAULT NULL COMMENT '备注',
@@ -268,7 +268,7 @@ CREATE TABLE t_meet_advancement (
   item_id BIGINT NOT NULL COMMENT '比赛项目',
   user_id BIGINT NOT NULL COMMENT '晋级学生',
   from_heat INT NULL DEFAULT NULL COMMENT '来源组次',
-  rank INT NULL DEFAULT NULL COMMENT '来源名次',
+  `rank` INT NULL DEFAULT NULL COMMENT '来源名次',
   score VARCHAR(32) NULL DEFAULT NULL COMMENT '来源成绩',
   source TINYINT NOT NULL DEFAULT 0 COMMENT '0系统生成 1导入',
   real_name VARCHAR(32) NULL DEFAULT NULL COMMENT '姓名快照',
@@ -591,13 +591,13 @@ INSERT INTO t_meet_item (event_id, name, type, distance_or_spec, gender_scope, t
 (2, '男子100米', 0, '100m', '男', 2, 1),
 (2, '男子跳远', 1, '跳远', '男', 2, 1);
 
-INSERT INTO t_meet_schedule (event_id, item_id, round_no, heat, lane, place, start_time, status, user_id, result_status, raw_score, converted_score, score_text, rank, record_broken, has_result, remark) VALUES
+INSERT INTO t_meet_schedule (event_id, item_id, round_no, heat, lane, place, start_time, status, user_id, result_status, raw_score, converted_score, score_text, `rank`, record_broken, has_result, remark) VALUES
 (2, 1, 0, 1, 1, '田径场', '2027-01-06 09:00:00', 1, 3, 1, 12.30, 12.30, '0''12.30"', 1, 0, 1, ''),
 (2, 1, 0, 1, 2, '田径场', '2027-01-06 09:00:00', 1, 4, 1, 12.80, 12.80, '0''12.80"', 2, 0, 1, ''),
 (2, 2, 0, 1, 1, '沙坑', '2027-01-06 10:00:00', 1, 3, 1, 5.60, 5.60, '5.60米', 1, 0, 1, ''),
 (2, 2, 0, 1, 2, '沙坑', '2027-01-06 10:00:00', 1, 4, 1, 5.20, 5.20, '5.20米', 2, 0, 1, '');
 
-INSERT INTO t_meet_advancement (event_id, item_id, user_id, from_heat, rank, score, source, real_name, student_no) VALUES
+INSERT INTO t_meet_advancement (event_id, item_id, user_id, from_heat, `rank`, score, source, real_name, student_no) VALUES
 (2, 1, 3, 1, 1, '0''12.30"', 0, '张明', '20250101'),
 (2, 1, 4, 1, 2, '0''12.80"', 0, '李华', '20250102');
 

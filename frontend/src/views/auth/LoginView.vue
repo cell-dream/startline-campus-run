@@ -3,8 +3,10 @@ import { onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { fetchCaptcha, login as apiLogin } from '@/api/auth'
+import SliderCaptcha from '@/components/business/SliderCaptcha.vue'
 import { getRoleHome } from '@/router/guards'
 import { useUserStore } from '@/stores/user'
+import { normalizeCaptchaImage } from '@/utils/sliderCaptcha'
 
 defineOptions({ name: 'LoginView' })
 
@@ -13,47 +15,73 @@ const router = useRouter()
 const user = useUserStore()
 
 const formRef = ref()
-const loading = ref(false)
+const sliderRef = ref()
+const submitting = ref(false)
+const captchaLoading = ref(false)
+
 const captchaKey = ref('')
-const captchaImage = ref('')
+const bgImage = ref('')
+const pieceImage = ref('')
+const bgWidth = ref(300)
+const bgHeight = ref(160)
+const pieceSize = ref(46)
+const pieceY = ref(0)
+const captchaX = ref(null)
 
 const form = reactive({
   username: '',
-  password: '',
-  captchaCode: ''
+  password: ''
 })
 
 const rules = {
   username: [{ required: true, message: '请输入学号或用户名', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
-  captchaCode: [
-    { required: true, message: '请输入 4 位验证码', trigger: 'blur' },
-    { min: 4, max: 4, message: '验证码为 4 位', trigger: 'blur' }
-  ]
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
 function normalizeCaptcha(data) {
-  const key = data?.captchaKey ?? data?.key ?? ''
-  const raw = data?.image ?? data?.captchaImage ?? data?.img ?? ''
-  let image = raw
-  if (raw && !String(raw).startsWith('data:') && !String(raw).startsWith('http')) {
-    image = `data:image/png;base64,${raw}`
+  return {
+    captchaKey: data?.captchaKey ?? '',
+    bgImage: normalizeCaptchaImage(data?.bgImage),
+    pieceImage: normalizeCaptchaImage(data?.pieceImage),
+    bgWidth: Number(data?.bgWidth) || 300,
+    bgHeight: Number(data?.bgHeight) || 160,
+    pieceSize: Number(data?.pieceSize) || 46,
+    pieceY: Number(data?.pieceY) || 0
   }
-  return { key, image }
 }
 
 async function loadCaptcha() {
+  captchaLoading.value = true
+  captchaX.value = null
   try {
     const data = await fetchCaptcha()
     const captcha = normalizeCaptcha(data)
-    captchaKey.value = captcha.key
-    captchaImage.value = captcha.image
+    captchaKey.value = captcha.captchaKey
+    bgImage.value = captcha.bgImage
+    pieceImage.value = captcha.pieceImage
+    bgWidth.value = captcha.bgWidth
+    bgHeight.value = captcha.bgHeight
+    pieceSize.value = captcha.pieceSize
+    pieceY.value = captcha.pieceY
+    sliderRef.value?.reset()
   } catch {
-    captchaImage.value = ''
+    captchaKey.value = ''
+    bgImage.value = ''
+    pieceImage.value = ''
+    sliderRef.value?.reset()
+  } finally {
+    captchaLoading.value = false
   }
 }
 
 async function submit() {
+  if (submitting.value) {
+    return
+  }
+  if (captchaX.value === null) {
+    ElMessage.warning('请先拖动滑块完成拼图')
+    return
+  }
   if (!formRef.value) {
     return
   }
@@ -61,13 +89,13 @@ async function submit() {
   if (!valid) {
     return
   }
-  loading.value = true
+  submitting.value = true
   try {
     const data = await apiLogin({
       username: form.username.trim(),
       password: form.password,
       captchaKey: captchaKey.value,
-      captchaCode: form.captchaCode.trim()
+      captchaX: captchaX.value
     })
     const info = data?.user || {}
     user.setSession({
@@ -83,11 +111,17 @@ async function submit() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
     await router.replace(redirect || getRoleHome(user.role))
   } catch {
-    form.captchaCode = ''
+    captchaX.value = null
+    sliderRef.value?.reset()
     await loadCaptcha()
   } finally {
-    loading.value = false
+    submitting.value = false
   }
+}
+
+function handleSlideConfirm(x) {
+  captchaX.value = x
+  submit()
 }
 
 onMounted(loadCaptcha)
@@ -124,21 +158,27 @@ onMounted(loadCaptcha)
               @keyup.enter="submit"
             />
           </el-form-item>
-          <el-form-item label="图形验证码" prop="captchaCode">
-            <div class="captcha-row">
-              <el-input
-                v-model="form.captchaCode"
-                maxlength="4"
-                placeholder="请输入 4 位验证码"
-                @keyup.enter="submit"
-              />
-              <button type="button" class="captcha-box" title="点击刷新验证码" @click="loadCaptcha">
-                <img v-if="captchaImage" :src="captchaImage" alt="图形验证码" />
-                <span v-else>点击获取</span>
-              </button>
-            </div>
+          <el-form-item label="安全验证">
+            <SliderCaptcha
+              ref="sliderRef"
+              :captcha-key="captchaKey"
+              :bg-image="bgImage"
+              :piece-image="pieceImage"
+              :bg-width="bgWidth"
+              :bg-height="bgHeight"
+              :piece-size="pieceSize"
+              :piece-y="pieceY"
+              :loading="captchaLoading"
+              @confirm="handleSlideConfirm"
+              @refresh="loadCaptcha"
+            />
           </el-form-item>
-          <el-button class="auth-form__submit" type="primary" :loading="loading" @click="submit">
+          <el-button
+            class="auth-form__submit"
+            type="primary"
+            :loading="submitting"
+            @click="submit"
+          >
             登 录
           </el-button>
         </el-form>
