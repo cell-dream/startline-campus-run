@@ -31,7 +31,7 @@ const form = reactive({
 })
 
 const eventOptions = computed(() => {
-  const meetEvents = events.value.filter((item) => Number(item.type) === 1)
+  const meetEvents = events.value.filter((item) => Number(item.type) === 2)
   return meetEvents.length > 0 ? meetEvents : events.value
 })
 
@@ -166,7 +166,7 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
-            <StatusTag type="resultStatus" :value="row.resultStatus ?? row.status" />
+            <StatusTag type="resultStatus" :value="row.resultStatus" />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="100" align="center">

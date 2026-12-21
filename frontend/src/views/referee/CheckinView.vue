@@ -5,6 +5,7 @@ import BaseTable from '@/components/base/BaseTable.vue'
 import StatusTag from '@/components/base/StatusTag.vue'
 import { fetchEvents } from '@/api/event'
 import { checkin, fetchCheckins } from '@/api/referee'
+import { EVENT_TYPE } from '@/constants/dictionary'
 import { compactParams, toList } from '@/utils/data'
 import { formatDateTime } from '@/utils/format'
 
@@ -18,12 +19,17 @@ const rows = ref([])
 const inputRef = ref(null)
 
 const checkedCount = computed(
-  () => rows.value.filter((item) => Number(item.status ?? item.checkinStatus) === 1).length
+  () => rows.value.filter((item) => Number(item.checkinStatus ?? item.status) === 1).length
 )
 
 async function loadEvents() {
   try {
-    const data = await fetchEvents({ page: 1, size: 100, status: 1 })
+    const data = await fetchEvents({
+      page: 1,
+      size: 100,
+      type: EVENT_TYPE.ROAD_RACE,
+      status: 1
+    })
     events.value = toList(data)
     if (!eventId.value && events.value.length > 0) {
       eventId.value = events.value[0].id
@@ -126,7 +132,7 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column label="签到状态" width="110">
           <template #default="{ row }">
-            <StatusTag type="checkinStatus" :value="row.status ?? row.checkinStatus" />
+            <StatusTag type="checkinStatus" :value="row.checkinStatus ?? row.status" />
           </template>
         </el-table-column>
         <el-table-column label="签到时间" width="150">

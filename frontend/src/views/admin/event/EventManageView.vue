@@ -30,7 +30,7 @@ const formRef = ref()
 const form = reactive({
   id: null,
   name: '',
-  type: 0,
+  type: 1,
   location: '',
   eventDate: '',
   signStart: '',
@@ -52,7 +52,7 @@ function resetForm() {
   Object.assign(form, {
     id: null,
     name: '',
-    type: 0,
+    type: 1,
     location: '',
     eventDate: '',
     signStart: '',
@@ -72,7 +72,7 @@ function openEdit(row) {
   Object.assign(form, {
     id: row.id,
     name: row.name || '',
-    type: row.type ?? 0,
+    type: row.type ?? 1,
     location: row.location || '',
     eventDate: row.eventDate || '',
     signStart: row.signStart || '',
@@ -104,7 +104,8 @@ async function submit() {
 
 async function changeStatus(row, status) {
   await updateEventStatus({ id: row.id, status })
-  ElMessage.success(status === 1 ? '赛事已发布' : '赛事已下架')
+  const textMap = { 1: '赛事已发布', 2: '赛事已结束', 3: '赛事已下架' }
+  ElMessage.success(textMap[status] || '状态已更新')
   await load()
 }
 
@@ -163,19 +164,28 @@ function goGroups(row) {
             <StatusTag type="eventStatus" :value="row.status" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="250" fixed="right">
+        <el-table-column label="操作" width="320" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" plain @click="openEdit(row)">编辑</el-button>
             <el-button size="small" plain @click="goGroups(row)">组别</el-button>
-            <ConfirmButton
-              v-if="row.status === 1"
-              type="danger"
-              size="small"
-              plain
-              button-text="下架"
-              confirm-text="确定下架该赛事吗？"
-              :action="() => changeStatus(row, 3)"
-            />
+            <template v-if="row.status === 1">
+              <ConfirmButton
+                type="warning"
+                size="small"
+                plain
+                button-text="结束"
+                confirm-text="确定结束该赛事吗？结束后不再接受报名。"
+                :action="() => changeStatus(row, 2)"
+              />
+              <ConfirmButton
+                type="danger"
+                size="small"
+                plain
+                button-text="下架"
+                confirm-text="确定下架该赛事吗？"
+                :action="() => changeStatus(row, 3)"
+              />
+            </template>
             <el-button
               v-else
               size="small"
@@ -206,8 +216,10 @@ function goGroups(row) {
         </el-form-item>
         <el-form-item label="赛事类型" prop="type">
           <el-radio-group v-model="form.type">
-            <el-radio :value="0">路跑</el-radio>
-            <el-radio :value="1">运动会</el-radio>
+            <el-radio :value="1">路跑</el-radio>
+            <el-radio :value="2">运动会</el-radio>
+            <el-radio :value="3">阳光长跑</el-radio>
+            <el-radio :value="4">体测</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="比赛地点" prop="location">

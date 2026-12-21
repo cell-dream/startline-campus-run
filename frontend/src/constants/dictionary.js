@@ -10,8 +10,10 @@ export const USER_STATUS = Object.freeze({
 })
 
 export const EVENT_TYPE = Object.freeze({
-  ROAD_RACE: 0,
-  SPORTS_MEET: 1
+  ROAD_RACE: 1,
+  SPORTS_MEET: 2,
+  RUN: 3,
+  FITNESS: 4
 })
 
 export const EVENT_STATUS = Object.freeze({

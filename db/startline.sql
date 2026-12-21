@@ -1,6 +1,7 @@
 -- StartLine 校园体育综合服务平台 数据库初始化脚本
 -- 数据库：startline_campus_run  字符集：utf8mb4  引擎：InnoDB
--- 生成日期：2026-12-15
+-- 说明：表结构与后端 ApiStore 数据模型（camelCase 字段）一一对应，字段采用 snake_case。
+-- 后端未配置 db.properties 时使用内存种子数据；配置数据库后以 JSON 快照持久化到 t_api_state。
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS startline_campus_run DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE startline_campus_run;
@@ -11,8 +12,18 @@ DROP TABLE IF EXISTS t_survey_answer;
 DROP TABLE IF EXISTS t_survey;
 DROP TABLE IF EXISTS t_feedback;
 DROP TABLE IF EXISTS t_notice;
+DROP TABLE IF EXISTS t_fitness_eligibility;
 DROP TABLE IF EXISTS t_fitness_record;
+DROP TABLE IF EXISTS t_fitness_standard;
+DROP TABLE IF EXISTS t_fitness_project;
+DROP TABLE IF EXISTS t_run_anomaly;
 DROP TABLE IF EXISTS t_run_record;
+DROP TABLE IF EXISTS t_run_checkpoint;
+DROP TABLE IF EXISTS t_run_route;
+DROP TABLE IF EXISTS t_run_task;
+DROP TABLE IF EXISTS t_meet_advancement;
+DROP TABLE IF EXISTS t_meet_schedule;
+DROP TABLE IF EXISTS t_meet_item;
 DROP TABLE IF EXISTS t_result;
 DROP TABLE IF EXISTS t_checkin;
 DROP TABLE IF EXISTS t_registration;
@@ -21,6 +32,7 @@ DROP TABLE IF EXISTS t_event;
 DROP TABLE IF EXISTS t_user;
 DROP TABLE IF EXISTS t_major;
 DROP TABLE IF EXISTS t_college;
+DROP TABLE IF EXISTS t_api_state;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- 学院表：存储学院基础信息
@@ -126,7 +138,7 @@ CREATE TABLE t_event_group (
   CONSTRAINT chk_group_quota CHECK (signed_count >= 0 AND signed_count <= quota)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储赛事组别、距离、名额、报名费与性别限制';
 
--- 报名表：存储学生报名、审核状态与参赛号
+-- 报名表：存储学生报名、审核状态、复核结果与参赛号
 CREATE TABLE t_registration (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '报名ID',
   event_id BIGINT NOT NULL COMMENT '报名赛事',
@@ -136,10 +148,12 @@ CREATE TABLE t_registration (
   emergency_name VARCHAR(32) NULL DEFAULT NULL COMMENT '紧急联系人姓名',
   emergency_phone VARCHAR(20) NULL DEFAULT NULL COMMENT '紧急联系人电话',
   clothes_size VARCHAR(8) NULL DEFAULT NULL COMMENT 'S/M/L/XL等',
-  status TINYINT NOT NULL DEFAULT 0 COMMENT '0待审核 1已通过 2已驳回 3已退赛',
+  status TINYINT NOT NULL DEFAULT 0 COMMENT '0待审核 1已通过 2已驳回 3已退赛/已取消',
   review_by BIGINT NULL DEFAULT NULL COMMENT '审核管理员',
   review_time DATETIME NULL DEFAULT NULL COMMENT '审核时间',
   reject_reason VARCHAR(255) NULL DEFAULT NULL COMMENT '驳回说明',
+  recheck_status TINYINT NOT NULL DEFAULT 0 COMMENT '0未复核 1复核通过 2复核不通过',
+  recheck_reason VARCHAR(255) NULL DEFAULT NULL COMMENT '复核不通过原因',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
   update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (id),
@@ -153,7 +167,7 @@ CREATE TABLE t_registration (
   CONSTRAINT fk_reg_group FOREIGN KEY (group_id) REFERENCES t_event_group (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_reg_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_reg_reviewer FOREIGN KEY (review_by) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生报名、审核状态与参赛号';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生报名、审核状态、复核结果与参赛号';
 
 -- 签到表：存储赛前检录签到记录
 CREATE TABLE t_checkin (
@@ -174,7 +188,7 @@ CREATE TABLE t_checkin (
   CONSTRAINT fk_checkin_operator FOREIGN KEY (operator_id) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储赛前检录签到记录';
 
--- 成绩表：存储路跑/运动会成绩、配速与排名
+-- 成绩表：存储路跑成绩、配速与排名
 CREATE TABLE t_result (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '成绩ID',
   registration_id BIGINT NOT NULL COMMENT '对应报名',
@@ -197,60 +211,257 @@ CREATE TABLE t_result (
   CONSTRAINT fk_result_registration FOREIGN KEY (registration_id) REFERENCES t_registration (id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_result_event FOREIGN KEY (event_id) REFERENCES t_event (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_result_operator FOREIGN KEY (operator_id) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储路跑/运动会成绩、配速与排名';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储路跑成绩、配速与排名';
 
--- 阳光长跑记录表：存储学生阳光长跑提交记录与审核结果
+-- 运动会项目表：存储径赛/田赛项目与晋级名额
+CREATE TABLE t_meet_item (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '项目ID',
+  event_id BIGINT NOT NULL COMMENT '所属运动会',
+  name VARCHAR(64) NOT NULL COMMENT '项目名称',
+  type TINYINT NOT NULL DEFAULT 0 COMMENT '0径赛 1田赛',
+  distance_or_spec VARCHAR(64) NULL DEFAULT NULL COMMENT '距离或规格说明',
+  gender_scope VARCHAR(16) NULL DEFAULT NULL COMMENT '性别范围',
+  top_n INT NOT NULL DEFAULT 3 COMMENT '晋级/获奖名额',
+  by_best_score TINYINT NOT NULL DEFAULT 1 COMMENT '1按最优成绩 0按名次',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_meet_item_event (event_id),
+  CONSTRAINT fk_meet_item_event FOREIGN KEY (event_id) REFERENCES t_event (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储运动会比赛项目';
+
+-- 运动会赛程表：存储编排、参赛人与成绩录入结果
+CREATE TABLE t_meet_schedule (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '赛程ID',
+  event_id BIGINT NOT NULL COMMENT '所属运动会',
+  item_id BIGINT NOT NULL COMMENT '比赛项目',
+  round_no INT NOT NULL DEFAULT 0 COMMENT '轮次',
+  heat INT NOT NULL DEFAULT 1 COMMENT '组次',
+  lane INT NULL DEFAULT NULL COMMENT '道次',
+  place VARCHAR(64) NULL DEFAULT NULL COMMENT '场地',
+  start_time DATETIME NULL DEFAULT NULL COMMENT '开始时间',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
+  user_id BIGINT NULL DEFAULT NULL COMMENT '参赛学生',
+  result_status TINYINT NOT NULL DEFAULT 0 COMMENT '0未录成绩 1已录成绩',
+  raw_score DECIMAL(10,2) NULL DEFAULT NULL COMMENT '原始成绩',
+  converted_score DECIMAL(10,2) NULL DEFAULT NULL COMMENT '换算后成绩',
+  score_text VARCHAR(32) NULL DEFAULT NULL COMMENT '成绩展示文本',
+  rank INT NULL DEFAULT NULL COMMENT '名次',
+  record_broken TINYINT NOT NULL DEFAULT 0 COMMENT '1破纪录',
+  has_result TINYINT NOT NULL DEFAULT 0 COMMENT '1已录入成绩',
+  remark VARCHAR(255) NULL DEFAULT NULL COMMENT '备注',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_schedule_event (event_id),
+  KEY idx_schedule_item (item_id),
+  KEY idx_schedule_user (user_id),
+  CONSTRAINT fk_schedule_event FOREIGN KEY (event_id) REFERENCES t_event (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_schedule_item FOREIGN KEY (item_id) REFERENCES t_meet_item (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_schedule_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储运动会赛程编排与成绩';
+
+-- 运动会晋级表：存储系统生成或导入的晋级名单
+CREATE TABLE t_meet_advancement (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '晋级记录ID',
+  event_id BIGINT NOT NULL COMMENT '所属运动会',
+  item_id BIGINT NOT NULL COMMENT '比赛项目',
+  user_id BIGINT NOT NULL COMMENT '晋级学生',
+  from_heat INT NULL DEFAULT NULL COMMENT '来源组次',
+  rank INT NULL DEFAULT NULL COMMENT '来源名次',
+  score VARCHAR(32) NULL DEFAULT NULL COMMENT '来源成绩',
+  source TINYINT NOT NULL DEFAULT 0 COMMENT '0系统生成 1导入',
+  real_name VARCHAR(32) NULL DEFAULT NULL COMMENT '姓名快照',
+  student_no VARCHAR(32) NULL DEFAULT NULL COMMENT '学号快照',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (id),
+  KEY idx_adv_event_item (event_id, item_id),
+  CONSTRAINT fk_adv_event FOREIGN KEY (event_id) REFERENCES t_event (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_adv_item FOREIGN KEY (item_id) REFERENCES t_meet_item (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_adv_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储运动会晋级名单';
+
+-- 阳光长跑任务表
+CREATE TABLE t_run_task (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '任务ID',
+  term VARCHAR(16) NOT NULL COMMENT '学期，如 2026-2027-1',
+  name VARCHAR(100) NOT NULL COMMENT '任务名称',
+  start_date DATE NOT NULL COMMENT '开始日期',
+  end_date DATE NOT NULL COMMENT '结束日期',
+  required_times INT NOT NULL DEFAULT 1 COMMENT '要求完成次数',
+  min_distance_m INT NOT NULL DEFAULT 0 COMMENT '单次最小里程（米）',
+  max_distance_m INT NOT NULL DEFAULT 0 COMMENT '单次最大里程（米）',
+  pace_min_s INT NOT NULL DEFAULT 0 COMMENT '配速下限（秒/公里）',
+  pace_max_s INT NOT NULL DEFAULT 0 COMMENT '配速上限（秒/公里）',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_run_task_term (term),
+  KEY idx_run_task_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储阳光长跑任务配置';
+
+-- 阳光长跑路线表
+CREATE TABLE t_run_route (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '路线ID',
+  name VARCHAR(64) NOT NULL COMMENT '路线名称',
+  distance_m INT NOT NULL DEFAULT 0 COMMENT '路线里程（米）',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储阳光长跑路线';
+
+-- 阳光长跑打卡点表
+CREATE TABLE t_run_checkpoint (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '打卡点ID',
+  route_id BIGINT NOT NULL COMMENT '所属路线',
+  seq INT NOT NULL COMMENT '顺序号',
+  name VARCHAR(64) NOT NULL COMMENT '打卡点名称',
+  longitude DECIMAL(10,6) NOT NULL COMMENT '经度',
+  latitude DECIMAL(10,6) NOT NULL COMMENT '纬度',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_checkpoint_route_seq (route_id, seq),
+  CONSTRAINT fk_checkpoint_route FOREIGN KEY (route_id) REFERENCES t_run_route (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储阳光长跑路线打卡点';
+
+-- 阳光长跑记录表：存储学生提交记录、异常检测与审核结果
 CREATE TABLE t_run_record (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '跑步记录ID',
   user_id BIGINT NOT NULL COMMENT '提交学生',
-  event_id BIGINT NOT NULL COMMENT '对应阳光长跑活动',
-  distance_km DECIMAL(5,2) NOT NULL COMMENT '本次跑步距离',
-  duration_seconds INT NOT NULL COMMENT '本次用时',
-  pace_seconds INT NULL DEFAULT NULL COMMENT '秒/公里',
+  task_id BIGINT NOT NULL COMMENT '所属任务',
+  route_id BIGINT NOT NULL COMMENT '所选路线',
+  start_time DATETIME NOT NULL COMMENT '开始时间',
+  end_time DATETIME NOT NULL COMMENT '结束时间',
   run_date DATE NOT NULL COMMENT '记录日期',
-  status TINYINT NOT NULL DEFAULT 0 COMMENT '0待审核 1通过 2异常',
+  distance_m INT NOT NULL COMMENT '本次里程（米）',
+  duration_seconds INT NOT NULL COMMENT '本次用时（秒）',
+  avg_pace_s INT NULL DEFAULT NULL COMMENT '平均配速（秒/公里）',
+  status TINYINT NOT NULL DEFAULT 0 COMMENT '0待审核 1已通过 2已驳回 3异常',
+  reject_reason VARCHAR(255) NULL DEFAULT NULL COMMENT '驳回原因',
+  remark VARCHAR(255) NULL DEFAULT NULL COMMENT '备注/异常说明',
+  anomaly_type TINYINT NOT NULL DEFAULT 0 COMMENT '0无 1配速 2打卡点 3里程 4时间窗',
+  anomaly_detail VARCHAR(255) NULL DEFAULT NULL COMMENT '异常详情',
+  checkpoint_seq VARCHAR(64) NULL DEFAULT NULL COMMENT '路线要求顺序号',
+  checkpoint_ids VARCHAR(255) NULL DEFAULT NULL COMMENT '提交打卡点ID',
   audit_by BIGINT NULL DEFAULT NULL COMMENT '审核管理员',
   audit_time DATETIME NULL DEFAULT NULL COMMENT '审核时间',
-  remark VARCHAR(255) NULL DEFAULT NULL COMMENT '异常说明',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (id),
   KEY idx_run_user_date (user_id, run_date),
-  KEY idx_run_event (event_id),
+  KEY idx_run_task (task_id),
+  KEY idx_run_route (route_id),
   KEY idx_run_status (status),
   KEY idx_run_auditor (audit_by),
   CONSTRAINT fk_run_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT fk_run_event FOREIGN KEY (event_id) REFERENCES t_event (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_run_task FOREIGN KEY (task_id) REFERENCES t_run_task (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_run_route FOREIGN KEY (route_id) REFERENCES t_run_route (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_run_auditor FOREIGN KEY (audit_by) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生阳光长跑提交记录与审核结果';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储阳光长跑提交记录与审核结果';
 
--- 体测成绩表：存储学生体测项目成绩与审核状态
+-- 长跑异常表：异常记录检测结果与处理
+CREATE TABLE t_run_anomaly (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '异常ID',
+  record_id BIGINT NOT NULL COMMENT '关联跑步记录',
+  user_id BIGINT NOT NULL COMMENT '提交学生',
+  anomaly_type TINYINT NOT NULL COMMENT '1配速 2打卡点 3里程 4时间窗',
+  detail VARCHAR(255) NULL DEFAULT NULL COMMENT '异常说明',
+  status TINYINT NOT NULL DEFAULT 0 COMMENT '0待处理 1已判定无效 2已恢复待审核',
+  run_date DATE NULL DEFAULT NULL COMMENT '记录日期',
+  handled_at DATETIME NULL DEFAULT NULL COMMENT '处理时间',
+  handler_id BIGINT NULL DEFAULT NULL COMMENT '处理管理员',
+  handle_remark VARCHAR(255) NULL DEFAULT NULL COMMENT '处理备注',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (id),
+  KEY idx_anomaly_record (record_id),
+  KEY idx_anomaly_status (status),
+  CONSTRAINT fk_anomaly_record FOREIGN KEY (record_id) REFERENCES t_run_record (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_anomaly_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_anomaly_handler FOREIGN KEY (handler_id) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储长跑异常检测与处理结果';
+
+-- 体测项目表
+CREATE TABLE t_fitness_project (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '体测项目ID',
+  name VARCHAR(32) NOT NULL COMMENT '项目名称，如 1000米',
+  unit VARCHAR(16) NOT NULL COMMENT '单位：秒/厘米/个',
+  weight DECIMAL(5,2) NOT NULL DEFAULT 1.00 COMMENT '总评权重',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_fitness_project_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储体测项目';
+
+-- 体测评分标准表
+CREATE TABLE t_fitness_standard (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '标准ID',
+  project_id BIGINT NOT NULL COMMENT '体测项目',
+  gender TINYINT NOT NULL DEFAULT 0 COMMENT '0不限 1男 2女',
+  threshold_min DECIMAL(8,2) NOT NULL COMMENT '区间下限（含）',
+  threshold_max DECIMAL(8,2) NOT NULL COMMENT '区间上限（含）',
+  score DECIMAL(5,1) NOT NULL COMMENT '得分 0-100',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_standard_project_gender (project_id, gender),
+  CONSTRAINT fk_standard_project FOREIGN KEY (project_id) REFERENCES t_fitness_project (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储体测评分标准';
+
+-- 体测成绩表：存储学生体测项目成绩、等级与状态
 CREATE TABLE t_fitness_record (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '体测记录ID',
-  event_id BIGINT NULL DEFAULT NULL COMMENT '对应体测活动',
   user_id BIGINT NOT NULL COMMENT '学生',
-  item_name VARCHAR(32) NOT NULL COMMENT '1000米/800米等',
-  unit VARCHAR(16) NOT NULL COMMENT '秒/厘米/个',
-  value DECIMAL(8,2) NOT NULL COMMENT '测试原始值',
+  project_id BIGINT NOT NULL COMMENT '体测项目',
+  term VARCHAR(16) NOT NULL COMMENT '学期',
+  raw_value DECIMAL(8,2) NOT NULL COMMENT '测试原始值',
   score DECIMAL(5,1) NULL DEFAULT NULL COMMENT '折算分数',
+  grade VARCHAR(16) NULL DEFAULT NULL COMMENT '优秀/良好/及格/不及格',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '1通过 2需补测 3作废/免测',
+  recorder_id BIGINT NULL DEFAULT NULL COMMENT '录入人',
   test_date DATE NOT NULL COMMENT '测试日期',
-  status TINYINT NOT NULL DEFAULT 0 COMMENT '0待审核 1已通过 2需补测',
   batch_no VARCHAR(32) NULL DEFAULT NULL COMMENT '批量导入批次',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (id),
-  KEY idx_fitness_user_item (user_id, item_name),
-  KEY idx_fitness_event (event_id),
+  UNIQUE KEY uk_fitness_user_project_term (user_id, project_id, term),
+  KEY idx_fitness_project (project_id),
+  KEY idx_fitness_term (term),
   KEY idx_fitness_date (test_date),
-  CONSTRAINT fk_fitness_event FOREIGN KEY (event_id) REFERENCES t_event (id) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT fk_fitness_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生体测项目成绩与审核状态';
+  CONSTRAINT fk_fitness_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_fitness_project FOREIGN KEY (project_id) REFERENCES t_fitness_project (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_fitness_recorder FOREIGN KEY (recorder_id) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生体测项目成绩与状态';
+
+-- 补测资格表
+CREATE TABLE t_fitness_eligibility (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '资格记录ID',
+  user_id BIGINT NOT NULL COMMENT '学生',
+  term VARCHAR(16) NOT NULL COMMENT '学期',
+  reason VARCHAR(255) NULL DEFAULT NULL COMMENT '补测原因',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '0未申请 1待审核 2已通过 3已驳回',
+  reviewer_id BIGINT NULL DEFAULT NULL COMMENT '审核管理员',
+  review_remark VARCHAR(255) NULL DEFAULT NULL COMMENT '审核备注',
+  reviewed_at DATETIME NULL DEFAULT NULL COMMENT '审核时间',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_eligibility_user_term (user_id, term),
+  KEY idx_eligibility_status (status),
+  CONSTRAINT fk_eligibility_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_eligibility_reviewer FOREIGN KEY (reviewer_id) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储体测补测资格与审核结果';
 
 -- 公告表：存储赛事与平台公告
 CREATE TABLE t_notice (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '公告ID',
   title VARCHAR(128) NOT NULL COMMENT '公告标题',
   content TEXT NOT NULL COMMENT '公告正文',
+  scope TINYINT NOT NULL DEFAULT 0 COMMENT '0全校 1指定学院',
+  college_ids VARCHAR(255) NULL DEFAULT NULL COMMENT '指定学院ID，逗号分隔',
   publisher_id BIGINT NOT NULL COMMENT '发布管理员',
   status TINYINT NOT NULL DEFAULT 0 COMMENT '0草稿 1已发布',
   publish_time DATETIME NULL DEFAULT NULL COMMENT '发布时间',
@@ -265,6 +476,7 @@ CREATE TABLE t_notice (
 -- 反馈表：存储学生反馈与管理员回复
 CREATE TABLE t_feedback (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '反馈ID',
+  event_id BIGINT NULL DEFAULT NULL COMMENT '关联运动会',
   user_id BIGINT NOT NULL COMMENT '提交学生',
   content VARCHAR(500) NOT NULL COMMENT '反馈正文',
   contact VARCHAR(64) NULL DEFAULT NULL COMMENT '手机号/邮箱',
@@ -275,18 +487,21 @@ CREATE TABLE t_feedback (
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (id),
+  KEY idx_feedback_event (event_id),
   KEY idx_feedback_status (status),
   KEY idx_feedback_user (user_id),
   KEY idx_feedback_handler (handler_id),
+  CONSTRAINT fk_feedback_event FOREIGN KEY (event_id) REFERENCES t_event (id) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_feedback_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_feedback_handler FOREIGN KEY (handler_id) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生反馈与管理员回复';
 
--- 问卷表：存储调查问卷基本信息
+-- 问卷表：存储调查问卷基本信息与题目
 CREATE TABLE t_survey (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '问卷ID',
   title VARCHAR(128) NOT NULL COMMENT '问卷标题',
   description VARCHAR(500) NULL DEFAULT NULL COMMENT '问卷说明',
+  questions JSON NULL COMMENT '题目数组：[{id,title,type,options}]',
   status TINYINT NOT NULL DEFAULT 0 COMMENT '0草稿 1进行中 2已结束',
   start_time DATETIME NULL DEFAULT NULL COMMENT '开始时间',
   end_time DATETIME NULL DEFAULT NULL COMMENT '结束时间',
@@ -297,7 +512,7 @@ CREATE TABLE t_survey (
   KEY idx_survey_status (status),
   KEY idx_survey_creator (create_by),
   CONSTRAINT fk_survey_creator FOREIGN KEY (create_by) REFERENCES t_user (id) ON DELETE RESTRICT ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储调查问卷基本信息';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储调查问卷基本信息与题目';
 
 -- 问卷答案表：存储学生问卷作答结果
 CREATE TABLE t_survey_answer (
@@ -316,108 +531,148 @@ CREATE TABLE t_survey_answer (
   CONSTRAINT fk_answer_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生问卷作答结果';
 
--- ================= 初始数据（每表至少 5 条） =================
+-- 联调状态快照表：后端 ApiStore 在数据库可用时自动建表并持久化整体 JSON 状态
+CREATE TABLE t_api_state (
+  id INT NOT NULL PRIMARY KEY COMMENT '固定为 1',
+  payload LONGTEXT NOT NULL COMMENT 'data + sequences 的 JSON 快照',
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ApiStore 联调状态持久化快照';
+
+-- ================= 初始数据 =================
 INSERT INTO t_college (name, code, status) VALUES
-('软件学院', 'SW', 1),
-('人工智能学院', 'AI', 1),
+('计算机学院', 'CS', 1),
+('体育学院', 'PE', 1),
 ('商学院', 'BUS', 1),
 ('艺术设计学院', 'ART', 1),
 ('机电工程学院', 'ME', 1);
 
 INSERT INTO t_major (college_id, name, code, status) VALUES
-(1, '软件技术', '510203', 1),
+(1, '软件工程', 'SE', 1),
 (1, '大数据技术', '510205', 1),
 (1, '计算机网络技术', '510202', 1),
-(3, '电子商务', '530701', 1),
-(4, '环境艺术设计', '550106', 1);
+(2, '体育教育', 'PED', 1),
+(3, '电子商务', '530701', 1);
 
+-- 管理员/裁判/学生默认密码均为 123456（salt + SHA-256）
 INSERT INTO t_user (username, password, salt, real_name, student_no, gender, college_id, major_id, class_name, phone, role, status) VALUES
-('admin', '8f6857d517ac0cd6bdf1aec095c261d8d20f1811280643d200fa41d438b18f6e', 'adm1', '王老师', NULL, 1, 1, 1, '赛事组委会', '13800000001', 1, 1),
-('referee', 'e861764c716215a03e620172392ebf1bd0714bafd650154f9c76328f7a50ccdd', 'ref1', '李裁判', NULL, 1, 1, 2, '裁判组', '13800000002', 2, 1),
-('20250101', '27352fd5886d83c1ba189741167e0a22875558f9deb6acbbc3a43fc156bb827c', 's101', '陈晨', '20250101', 1, 1, 1, '软件技术2501', '13800001001', 0, 1),
-('20250102', '88e48aff08dc0655f1906ff4c28827c0ce254a285ee65e57d6c02504d1c6cc46', 's102', '林悦', '20250102', 2, 1, 2, '大数据技术2501', '13800001002', 0, 1),
-('20250103', '0b77b069f0fff9c3d0515296c8b37ef937cd94a8f6dc1bf8776a12cda4d2a1ea', 's103', '周浩', '20250103', 1, 1, 1, '软件技术2502', '13800001003', 0, 1),
-('20250104', 'e144342f3bc6d63835aae76876dfd5fe5f787504eb6e61c1c2b23d56a37c26a3', 's104', '赵敏', '20250104', 2, 1, 2, '大数据技术2502', '13800001004', 0, 1);
+('admin', '8f6857d517ac0cd6bdf1aec095c261d8d20f1811280643d200fa41d438b18f6e', 'adm1', '系统管理员', NULL, 0, NULL, NULL, NULL, '13800000001', 1, 1),
+('referee', 'e861764c716215a03e620172392ebf1bd0714bafd650154f9c76328f7a50ccdd', 'ref1', '裁判员', NULL, 0, NULL, NULL, NULL, '13800000002', 2, 1),
+('20250101', '27352fd5886d83c1ba189741167e0a22875558f9deb6acbbc3a43fc156bb827c', 's101', '张明', '20250101', 1, 1, 1, '软件2301', '13800138001', 0, 1),
+('20250102', '88e48aff08dc0655f1906ff4c28827c0ce254a285ee65e57d6c02504d1c6cc46', 's102', '李华', '20250102', 1, 1, 1, '软件2301', '13800138002', 0, 1),
+('20250103', '0b77b069f0fff9c3d0515296c8b37ef937cd94a8f6dc1bf8776a12cda4d2a1ea', 's103', '王芳', '20250103', 2, 1, 1, '软件2302', '13800138003', 0, 1),
+('20250104', 'e144342f3bc6d63835aae76876dfd5fe5f787504eb6e61c1c2b23d56a37c26a3', 's104', '赵强', '20250104', 1, 2, 4, '体教2301', '13800138004', 0, 1);
 
 INSERT INTO t_event (name, type, description, location, sign_start, sign_end, event_date, cover, status, create_by) VALUES
-('2026校园冬季路跑赛', 1, '10公里路跑与欢乐跑，面向全校学生', '学校田径场—环湖路', '2026-12-01 08:00:00', '2026-12-18 18:00:00', '2026-12-20', '/uploads/event/run2026.jpg', 1, 1),
-('2027春季运动会', 2, '校运会田径项目，含甲组男子/女子组', '学校田径场', '2027-03-01 08:00:00', '2027-03-20 18:00:00', '2027-03-25', '/uploads/event/meet2027.jpg', 1, 1),
-('阳光长跑冬季打卡任务', 3, '12月阳光长跑，每次不少于2公里', '校园环线', '2026-12-01 00:00:00', '2026-12-31 23:59:59', '2026-12-31', '/uploads/event/run-task.jpg', 1, 1),
-('2026年国家学生体质健康测试', 4, '1000米/800米、立定跳远、引体向上/仰卧起坐等', '体育馆', '2026-12-05 08:00:00', '2026-12-10 18:00:00', '2026-12-12', '/uploads/event/fitness2026.jpg', 2, 1),
-('2026校园迎新健康跑', 1, '迎新健康跑，3公里欢乐跑', '校园中心广场', '2026-08-25 08:00:00', '2026-09-05 18:00:00', '2026-09-10', '/uploads/event/welcome2026.jpg', 2, 1);
+('2026 校园秋季路跑赛', 1, '5 公里 / 10 公里校园路跑', '校本部田径场', '2026-12-01 08:00:00', '2027-01-03 18:00:00', '2027-01-05', NULL, 1, 1),
+('2026 校园田径运动会', 2, '田径运动会，含径赛与田赛项目', '校体育场', '2026-12-01 08:00:00', '2026-12-28 18:00:00', '2027-01-06', NULL, 1, 1),
+('2026 秋季阳光长跑', 3, '校园阳光长跑达标活动', '校园环湖路线', '2026-11-01 08:00:00', '2027-01-15 18:00:00', '2027-01-15', NULL, 1, 1),
+('2026 秋季体质健康测试', 4, '国家学生体质健康标准测试', '体质测试中心', '2026-12-01 08:00:00', '2026-12-31 18:00:00', '2026-12-20', NULL, 1, 1),
+('2027 春季路跑赛（筹备）', 1, '春季路跑赛筹备中', '校本部田径场', '2027-02-20 08:00:00', '2027-03-20 18:00:00', '2027-03-28', NULL, 0, 1);
 
 INSERT INTO t_event_group (event_id, name, distance_km, quota, signed_count, fee, gender_limit, status) VALUES
-(1, '男子10公里', 10.00, 100, 1, 30.00, 1, 1),
-(1, '女子5公里', 5.00, 100, 1, 20.00, 2, 1),
-(1, '欢乐跑3公里', 3.00, 200, 1, 0.00, 0, 1),
-(2, '甲组男子', 0.00, 50, 2, 0.00, 1, 1),
-(2, '甲组女子', 0.00, 50, 1, 0.00, 2, 1),
+(1, '5公里大众组', 5.00, 100, 2, 20.00, 0, 1),
+(1, '10公里挑战组', 10.00, 50, 1, 30.00, 0, 1),
+(2, '田径甲组', 0.00, 80, 0, 0.00, 0, 1),
 (3, '阳光长跑打卡组', 2.00, 500, 1, 0.00, 0, 1);
 
-INSERT INTO t_registration (event_id, group_id, user_id, bib_no, emergency_name, emergency_phone, clothes_size, status, review_by, review_time, reject_reason) VALUES
-(1, 1, 3, 'A1001', '陈建国', '13800001001', 'L', 1, 1, '2026-12-02 09:00:00', NULL),
-(1, 2, 4, 'A1002', '林海', '13800001002', 'M', 1, 1, '2026-12-02 09:10:00', NULL),
-(1, 3, 5, 'A1003', '周明', '13800001003', 'XL', 0, NULL, NULL, NULL),
-(2, 4, 3, 'A2001', '陈建国', '13800001001', 'L', 1, 1, '2026-03-02 10:00:00', NULL),
-(1, 1, 6, 'A1004', '赵敏', '13800001004', 'M', 2, 1, '2026-12-02 10:00:00', '性别不符合男子组要求'),
-(2, 4, 5, 'A2002', '周明', '13800001003', 'XL', 1, 1, '2026-03-02 10:10:00', NULL),
-(3, 6, 3, 'R3001', '陈建国', '13800001001', 'L', 1, 1, '2026-12-03 09:00:00', NULL),
-(2, 5, 4, 'A2003', '林海', '13800001002', 'M', 1, 1, '2026-03-02 10:20:00', NULL);
+INSERT INTO t_registration (event_id, group_id, user_id, bib_no, emergency_name, emergency_phone, clothes_size, status, review_by, review_time, reject_reason, recheck_status, recheck_reason, create_time) VALUES
+(1, 1, 3, '2026001', '张建国', '13900139001', 'L', 1, 1, '2026-12-02 09:00:00', NULL, 1, NULL, '2026-12-01 12:00:00'),
+(1, 1, 4, '2026002', '李国庆', '13900139002', 'XL', 1, 1, '2026-12-02 09:05:00', NULL, 1, NULL, '2026-12-01 12:10:00'),
+(1, 2, 5, '2026003', '王海', '13900139003', 'M', 0, NULL, NULL, NULL, 0, NULL, '2026-12-03 09:00:00'),
+(1, 2, 6, '2026004', '赵山', '13900139004', 'L', 2, 1, '2026-12-03 10:00:00', '资格材料不完整', 0, NULL, '2026-12-03 09:30:00');
 
 INSERT INTO t_checkin (registration_id, event_id, operator_id, checkin_time, status) VALUES
-(1, 1, 2, '2026-12-20 07:35:00', 1),
-(2, 1, 2, '2026-12-20 07:40:00', 1),
-(4, 2, 2, '2027-03-25 08:05:00', 1),
-(6, 2, 2, '2027-03-25 08:10:00', 1),
-(8, 2, 2, '2027-03-25 08:15:00', 1);
+(1, 1, 2, '2027-01-05 08:10:00', 1);
 
 INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id) VALUES
-(1, 1, 2760, 2705, 271, 1, 1, 1, 1, 2),
-(2, 1, 1530, 1498, 300, 1, 1, 1, 1, 2),
-(4, 2, 320, 318, 212, 1, 1, 1, 1, 2),
-(6, 2, 325, 322, 215, 1, 2, 2, 1, 2),
-(8, 2, 380, 376, 251, 1, 3, 1, 1, 2);
+(1, 1, 1810, 1800, 360, 1, 1, 1, 1, 2);
 
-INSERT INTO t_run_record (user_id, event_id, distance_km, duration_seconds, pace_seconds, run_date, status, audit_by, audit_time, remark) VALUES
-(3, 3, 2.50, 900, 360, '2026-12-03', 1, 2, '2026-12-03 20:00:00', NULL),
-(4, 3, 2.10, 840, 400, '2026-12-04', 1, 2, '2026-12-04 20:00:00', NULL),
-(5, 3, 2.00, 780, 390, '2026-12-05', 0, NULL, NULL, NULL),
-(3, 3, 3.00, 1080, 360, '2026-12-08', 1, 2, '2026-12-08 20:00:00', NULL),
-(5, 3, 2.20, 900, 409, '2026-12-09', 2, 2, '2026-12-09 20:00:00', '配速异常，待核实');
+INSERT INTO t_meet_item (event_id, name, type, distance_or_spec, gender_scope, top_n, by_best_score) VALUES
+(2, '男子100米', 0, '100m', '男', 2, 1),
+(2, '男子跳远', 1, '跳远', '男', 2, 1);
 
-INSERT INTO t_fitness_record (event_id, user_id, item_name, unit, value, score, test_date, status, batch_no) VALUES
-(4, 3, '1000米', '秒', 245.00, 85.0, '2026-12-12', 1, '2026-241201'),
-(4, 4, '800米', '秒', 230.00, 88.0, '2026-12-12', 1, '2026-241201'),
-(4, 5, '立定跳远', '厘米', 235.00, 82.0, '2026-12-12', 1, '2026-241201'),
-(4, 3, '引体向上', '个', 12.00, 78.0, '2026-12-12', 1, '2026-241201'),
-(4, 4, '仰卧起坐', '个', 42.00, 80.0, '2026-12-12', 2, '2026-241201');
+INSERT INTO t_meet_schedule (event_id, item_id, round_no, heat, lane, place, start_time, status, user_id, result_status, raw_score, converted_score, score_text, rank, record_broken, has_result, remark) VALUES
+(2, 1, 0, 1, 1, '田径场', '2027-01-06 09:00:00', 1, 3, 1, 12.30, 12.30, '0''12.30"', 1, 0, 1, ''),
+(2, 1, 0, 1, 2, '田径场', '2027-01-06 09:00:00', 1, 4, 1, 12.80, 12.80, '0''12.80"', 2, 0, 1, ''),
+(2, 2, 0, 1, 1, '沙坑', '2027-01-06 10:00:00', 1, 3, 1, 5.60, 5.60, '5.60米', 1, 0, 1, ''),
+(2, 2, 0, 1, 2, '沙坑', '2027-01-06 10:00:00', 1, 4, 1, 5.20, 5.20, '5.20米', 2, 0, 1, '');
 
-INSERT INTO t_notice (title, content, publisher_id, status, publish_time) VALUES
-('2026校园冬季路跑赛报名通知', '12月20日举行，报名截止12月18日18:00，请同学们按时报名。', 1, 1, '2026-12-01 09:00:00'),
-('阳光长跑冬季打卡规则', '每次跑步不少于2公里，配速需在合理范围，异常记录将由管理员审核。', 1, 1, '2026-12-01 10:00:00'),
-('2026年体测安排', '体测时间为12月12日，请携带学生证按班级分批到场。', 1, 1, '2026-12-05 08:00:00'),
-('秋季运动会成绩公示', '秋季运动会成绩已公示，如有异议请在3日内反馈。', 1, 1, '2026-11-05 16:00:00'),
-('平台试运行公告', 'StartLine 校园体育综合服务平台进入试运行阶段，欢迎提出意见。', 1, 0, NULL);
+INSERT INTO t_meet_advancement (event_id, item_id, user_id, from_heat, rank, score, source, real_name, student_no) VALUES
+(2, 1, 3, 1, 1, '0''12.30"', 0, '张明', '20250101'),
+(2, 1, 4, 1, 2, '0''12.80"', 0, '李华', '20250102');
 
-INSERT INTO t_feedback (user_id, content, contact, status, reply, handler_id, reply_time) VALUES
-(3, '报名后如何修改衣服尺码？', '13800001001', 1, '报名截止前可在“我的报名”中取消后重新报名。', 1, '2026-12-05 10:00:00'),
-(4, '阳光长跑记录显示配速异常，怎么申诉？', '13800001002', 0, NULL, NULL, NULL),
-(5, '体测成绩什么时候可以查询？', '13800001003', 2, '体测成绩审核后即可在“查询体测成绩”中查看。', 1, '2026-12-13 09:00:00'),
-(3, '建议增加夜间跑步打卡点。', NULL, 0, NULL, NULL, NULL),
-(4, '签到页面能否显示未签到名单？', '13800001002', 1, '已记录，后续版本会优化检录名单展示。', 1, '2026-12-10 11:00:00');
+INSERT INTO t_run_task (term, name, start_date, end_date, required_times, min_distance_m, max_distance_m, pace_min_s, pace_max_s, status) VALUES
+('2026-2027-1', '2026-2027 学年第一学期阳光长跑', '2026-11-01', '2027-01-15', 3, 1000, 5000, 180, 600, 1);
 
-INSERT INTO t_survey (title, description, status, start_time, end_time, create_by) VALUES
-('2026校园体育活动满意度调查', '了解学生对路跑、阳光长跑、体测等活动的满意度。', 1, '2026-12-01 00:00:00', '2026-12-31 23:59:59', 1),
-('阳光长跑打卡点设置意见征集', '征集学生对校园长跑打卡点位置的建议。', 1, '2026-12-05 00:00:00', '2026-12-20 23:59:59', 1),
-('运动会项目设置调查', '2027春季运动会项目设置调查。', 0, NULL, NULL, 1),
-('体测项目难度反馈', '了解学生对体测项目难度的感受。', 2, '2026-11-01 00:00:00', '2026-11-30 23:59:59', 1),
-('平台使用体验调查', 'StartLine 平台试运行体验调查。', 1, '2026-12-10 00:00:00', '2027-01-10 23:59:59', 1);
+INSERT INTO t_run_route (name, distance_m, status) VALUES
+('校园环湖路线', 2000, 1);
+
+INSERT INTO t_run_checkpoint (route_id, seq, name, longitude, latitude, status) VALUES
+(1, 1, '起跑点', 116.300100, 39.900100, 1),
+(1, 2, '湖心桥', 116.302200, 39.901500, 1),
+(1, 3, '终点', 116.300500, 39.900200, 1);
+
+INSERT INTO t_run_record (user_id, task_id, route_id, start_time, end_time, run_date, distance_m, duration_seconds, avg_pace_s, status, reject_reason, remark, anomaly_type, anomaly_detail, checkpoint_seq, checkpoint_ids, audit_by, audit_time, create_time) VALUES
+(3, 1, 1, '2026-12-10 07:00:00', '2026-12-10 07:15:00', '2026-12-10', 2000, 900, 450, 1, NULL, NULL, 0, NULL, '1,2,3', '1,2,3', 2, '2026-12-10 08:00:00', '2026-12-10 07:20:00'),
+(4, 1, 1, '2026-12-12 07:10:00', '2026-12-12 07:27:00', '2026-12-12', 2000, 1020, 510, 0, NULL, NULL, 0, NULL, '1,2,3', '1,2,3', NULL, NULL, '2026-12-12 07:30:00'),
+(5, 1, 1, '2026-12-13 06:30:00', '2026-12-13 06:33:00', '2026-12-13', 2000, 180, 90, 3, NULL, '平均配速 90 秒/公里超出允许范围 180 ~ 600 秒/公里', 1, '平均配速 90 秒/公里超出允许范围 180 ~ 600 秒/公里', '1,2,3', '1,2,3', NULL, NULL, '2026-12-13 06:40:00');
+
+INSERT INTO t_run_anomaly (record_id, user_id, anomaly_type, detail, status, run_date, handled_at, handler_id, handle_remark) VALUES
+(3, 5, 1, '平均配速 90 秒/公里超出允许范围 180 ~ 600 秒/公里', 0, '2026-12-13', NULL, NULL, NULL);
+
+INSERT INTO t_fitness_project (name, unit, weight) VALUES
+('1000米', '秒', 1.00),
+('立定跳远', '厘米', 0.50);
+
+INSERT INTO t_fitness_standard (project_id, gender, threshold_min, threshold_max, score) VALUES
+(1, 1, 0.00, 230.00, 100.0),
+(1, 1, 230.01, 250.00, 80.0),
+(1, 1, 250.01, 270.00, 60.0),
+(1, 1, 270.01, 600.00, 30.0),
+(1, 2, 0.00, 240.00, 100.0),
+(1, 2, 240.01, 260.00, 80.0),
+(1, 2, 260.01, 280.00, 60.0),
+(1, 2, 280.01, 600.00, 30.0),
+(2, 1, 240.00, 300.00, 100.0),
+(2, 1, 220.00, 239.99, 80.0),
+(2, 1, 200.00, 219.99, 60.0),
+(2, 1, 0.00, 199.99, 30.0),
+(2, 2, 200.00, 260.00, 100.0),
+(2, 2, 180.00, 199.99, 95.0),
+(2, 2, 160.00, 179.99, 60.0),
+(2, 2, 0.00, 159.99, 30.0);
+
+INSERT INTO t_fitness_record (user_id, project_id, term, raw_value, score, grade, status, recorder_id, test_date, batch_no, create_time) VALUES
+(3, 1, '2026-2027-1', 235.00, 80.0, '良好', 1, 2, '2026-12-08', 'B20261208', '2026-12-08 10:00:00'),
+(4, 1, '2026-2027-1', 265.00, 60.0, '及格', 1, 2, '2026-12-08', 'B20261208', '2026-12-08 10:05:00'),
+(5, 1, '2026-2027-1', 290.00, 30.0, '不及格', 2, 2, '2026-12-08', 'B20261208', '2026-12-08 10:10:00');
+
+INSERT INTO t_fitness_eligibility (user_id, term, reason, status, reviewer_id, review_remark, reviewed_at) VALUES
+(5, '2026-2027-1', '体测成绩不合格：1000米', 1, NULL, NULL, NULL);
+
+INSERT INTO t_notice (title, content, scope, college_ids, publisher_id, status, publish_time) VALUES
+('2026 校园秋季路跑赛报名通知', '请同学们在规定时间内完成报名。', 0, '', 1, 1, '2026-12-01 10:00:00'),
+('阳光长跑冬季打卡规则', '每次跑步不少于 2 公里，配速需在合理范围，异常记录将由管理员审核。', 0, '', 1, 1, '2026-12-01 11:00:00'),
+('2026 年体测安排', '体测时间为 12 月 20 日，请携带学生证按班级分批到场。', 0, '', 1, 1, '2026-12-05 08:00:00'),
+('秋季运动会成绩公示', '秋季运动会成绩已公示，如有异议请在 3 日内反馈。', 0, '', 1, 1, '2026-11-05 16:00:00'),
+('平台试运行公告', 'StartLine 校园体育综合服务平台进入试运行阶段，欢迎提出意见。', 0, '', 1, 0, NULL);
+
+INSERT INTO t_feedback (event_id, user_id, content, contact, status, reply, handler_id, reply_time) VALUES
+(2, 3, '检录时间能否提前？', '13800138001', 0, NULL, NULL, NULL),
+(2, 4, '阳光长跑记录显示配速异常，怎么申诉？', '13800138002', 0, NULL, NULL, NULL),
+(2, 5, '体测成绩什么时候可以查询？', '13800138003', 1, '体测成绩审核后即可在“查询体测成绩”中查看。', 1, '2026-12-13 09:00:00'),
+(NULL, 3, '建议增加夜间跑步打卡点。', NULL, 0, NULL, NULL, NULL),
+(NULL, 4, '签到页面能否显示未签到名单？', '13800138002', 1, '已记录，后续版本会优化检录名单展示。', 1, '2026-12-10 11:00:00');
+
+INSERT INTO t_survey (title, description, questions, status, start_time, end_time, create_by) VALUES
+('校园体育活动满意度调查', '感谢参与，问卷每人限提交一次。', '[{"id":1,"title":"你最喜欢的体育项目","type":"single","options":["路跑","篮球","游泳"]},{"id":2,"title":"对赛事组织的建议","type":"text","options":[]}]', 1, '2026-12-01 00:00:00', '2027-01-20 18:00:00', 1),
+('阳光长跑打卡点设置意见征集', '征集学生对校园长跑打卡点位置的建议。', '[{"id":1,"title":"常用打卡点","type":"single","options":["东门","西门","图书馆","体育馆"]},{"id":2,"title":"建议","type":"text","options":[]}]', 1, '2026-12-05 00:00:00', '2026-12-20 23:59:59', 1),
+('运动会项目设置调查', '2027 春季运动会项目设置调查。', '[{"id":1,"title":"希望增加的项目","type":"multiple","options":["跳高","铅球","4x100米接力","拔河"]}]', 0, NULL, NULL, 1),
+('体测项目难度反馈', '了解学生对体测项目难度的感受。', '[{"id":1,"title":"最有难度的项目","type":"single","options":["1000米","立定跳远","引体向上"]}]', 2, '2026-11-01 00:00:00', '2026-11-30 23:59:59', 1),
+('平台使用体验调查', 'StartLine 平台试运行体验调查。', '[{"id":1,"title":"整体满意度","type":"single","options":["非常满意","满意","一般","不满意"]}]', 1, '2026-12-10 00:00:00', '2027-01-10 23:59:59', 1);
 
 INSERT INTO t_survey_answer (survey_id, user_id, answers, submit_time) VALUES
-(1, 3, '{"q1":"非常满意","q2":"路跑赛事","q3":"签到速度很快"}', '2026-12-03 10:00:00'),
-(1, 4, '{"q1":"满意","q2":"阳光长跑","q3":"希望增加打卡点"}', '2026-12-03 10:05:00'),
-(1, 5, '{"q1":"一般","q2":"体测","q3":"体测排队时间较长"}', '2026-12-03 10:10:00'),
-(2, 3, '{"q1":"东门","q2":"图书馆","q3":"建议增加夜间照明"}', '2026-12-06 09:00:00'),
-(2, 4, '{"q1":"西门","q2":"体育馆","q3":"打卡点可以更密集"}', '2026-12-06 09:10:00');
+(1, 3, '{"1":"路跑","2":"希望增加夜间照明"}', '2026-12-05 10:00:00'),
+(1, 4, '{"1":"篮球","2":"多设置补水点"}', '2026-12-05 10:05:00');
 
 -- 脚本执行完成

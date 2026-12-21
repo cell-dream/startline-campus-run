@@ -12,6 +12,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const text = ref('')
+let lastEmitted = props.modelValue
 
 function parseInput(value) {
   const raw = String(value ?? '').trim()
@@ -31,12 +32,15 @@ function parseInput(value) {
 watch(
   () => props.modelValue,
   (value) => {
+    if (value === lastEmitted) {
+      return
+    }
+    lastEmitted = value
     if (value === null || value === undefined || value === '') {
       text.value = ''
       return
     }
-    const current = parseInput(text.value)
-    if (Number(value) !== current) {
+    if (Number(value) !== parseInput(text.value)) {
       text.value = formatRaceTime(Number(value))
     }
   },
@@ -44,7 +48,9 @@ watch(
 )
 
 function handleInput(value) {
-  emit('update:modelValue', parseInput(value))
+  const parsed = parseInput(value)
+  lastEmitted = parsed
+  emit('update:modelValue', parsed)
 }
 
 const hint = computed(() => {

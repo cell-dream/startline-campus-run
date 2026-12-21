@@ -2,7 +2,13 @@
 
 Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet 路由注解不带 `/api` 前缀）
 
-统一响应（`code = 0` 表示成功，非 0 表示业务失败）：
+前端开发环境通过 Vite 代理把 `/api` 转发到 `VITE_PROXY_TARGET`（默认 `http://localhost:8080`），生产环境为同源 `/api`。
+
+## 统一约定
+
+### 响应结构
+
+所有 JSON 接口返回统一信封（`code = 0` 表示成功，非 0 表示业务失败）：
 
 ```json
 {
@@ -12,183 +18,239 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 }
 ```
 
-- 鉴权：登录成功后前端在请求头携带 `Authorization: Bearer <accessToken>`；会话过期返回 `code = 1002`（HTTP 401），无权限返回 `403`。
-- 分页查询统一使用 `page`（从 1 开始）/`pageSize` 参数，返回 `{ list, total, page, pageSize }`。
-- 标注 `blob` 的接口以二进制流返回（文件下载/导出），前端使用 `responseType: 'blob'`。
-- 文件上传接口使用 `multipart/form-data`，字段名为 `file`。
+- 失败时 `msg` 为可直接展示的中文提示，`data` 为 `null`。
+- 标注 `blob` 的接口成功时直接返回二进制流；失败时返回 JSON 信封并通过 HTTP 状态码/Content-Type 区分，前端会解析 blob 中的 JSON 并提示 `msg`。
+- 时间统一使用 `yyyy-MM-dd HH:mm:ss`（日期字段为 `yyyy-MM-dd`）；同时兼容 ISO `yyyy-MM-dd'T'HH:mm:ss` 输入。
+- 前端数值型 ID（如 `id`、`eventId`、`role`、`status`）在 `stores/user.js` 中统一转为 Number。
 
-## 错误码
+### 分页
 
-| code | 含义 |
-| --- | --- |
-| 0 | 成功 |
-| 1001 | 参数错误 |
-| 1002 | 未认证或登录已过期 |
-| 1003 | 权限不足 |
-| 2001 | 业务规则不满足（名额已满、时间冲突等） |
-| 2002 | 状态冲突 |
-| 2003 | 数据不存在 |
-| 3001 | 文件不合规 |
-| 5000 | 系统异常 |
+- 请求参数：`page`（从 1 开始，默认 1）、`size`（默认 10，最大 100；兼容旧参数 `pageSize`）。
+- 分页响应 `data`：
 
-## 角色与主要状态
+```json
+{
+  "page": 1,
+  "size": 10,
+  "total": 0,
+  "pages": 0,
+  "list": []
+}
+```
+
+- 非分页列表接口的 `data` 统一为 `{ list: [], total: n }`（`useTable` 兼容 `list/records/rows/items`）。
+
+### 鉴权与权限
+
+- 登录成功后前端在请求头携带 `Authorization: Bearer <accessToken>`。
+- access token 有效期 2 小时，refresh token 有效期 7 天；JWT HS256，密钥取环境变量 `JWT_SECRET`（未配置时使用本地默认密钥）。
+- `POST /auth/refresh` 会轮换令牌：旧 refreshToken 立即作废，返回新的 `accessToken`/`refreshToken`。前端在 401 时自动尝试刷新并重试原请求，失败则清理会话跳转登录。
+- 退出登录把当前 accessToken 与请求体中的 `refreshToken` 加入黑名单；黑名单令牌再访问返回 401。
+- 公开接口：`GET /health`、`/auth/captcha`、`/auth/login`、`/auth/register`、`/auth/refresh`、`GET /org/colleges`、`GET /org/majors`。公开接口如携带有效 Bearer 也会附带当前用户身份（不强制登录）。
+- 角色权限：
+  - `role = 0` 学生：可访问 `/registrations*`、`/run/*`、`/fitness/*`、`POST /meet/feedback`，以及登录可读的 `/events*`、`/results*`、`/meet/results*`、`/notices`、`/surveys*`。
+  - `role = 1` 赛事管理员：可访问全部 `/admin/*`，以及 `/referee/*`。
+  - `role = 2` 裁判/检录员：可访问 `/referee/*`，以及 `/admin/fitness/projects`、`/admin/fitness/standards`（GET）和 `/admin/fitness/records*`（GET/POST/导入/重算）。
+- 未认证/令牌失效：HTTP 401 + `code = 1002`；权限不足：HTTP 403 + `code = 1003`。
+- 密码使用盐值 SHA-256 存储；登录支持用户名或学号，图形验证码一次性使用、5 分钟过期。
+
+### 错误码
+
+| code | HTTP | 含义 |
+| --- | --- | --- |
+| 0 | 200 | 成功 |
+| 1001 | 200 | 参数错误 / 请求方法不支持 |
+| 1002 | 401 | 未认证或登录已过期、刷新令牌无效 |
+| 1003 | 403 | 权限不足 |
+| 2001 | 200 | 业务规则不满足（名额已满、时间窗口、重复报名以外的状态冲突等） |
+| 2002 | 200 | 状态冲突（重复报名、重复审核、重复检录、重复打卡点顺序号等） |
+| 2003 | 200 | 数据不存在 / 接口不存在 |
+| 3001 | 200 | 文件不合规 |
+| 5000 | 500 | 系统异常 |
+
+### 角色与状态枚举
 
 - 角色 `role`：`0` 学生、`1` 赛事管理员、`2` 裁判/检录员
-- 赛事状态 `t_event.status`：`0` 草稿、`1` 已发布、`2` 已结束、`3` 已下架
-- 报名状态 `t_registration.status`：`0` 待审核、`1` 已通过、`2` 已驳回、`3` 已取消
-- 签到状态 `t_checkin.status`：`0` 未签到、`1` 已签到
-- 成绩状态 `t_result.status`：`0` 未完赛、`1` 完赛、`2` 未出发
-- 跑步记录状态 `t_run_record.status`：`0` 待审核、`1` 已通过、`2` 已驳回、`3` 异常
+- 赛事类型 `event.type`：`1` 路跑赛事、`2` 运动会、`3` 阳光长跑、`4` 体测活动
+- 赛事状态 `event.status`：`0` 草稿、`1` 已发布、`2` 已结束、`3` 已下架
+- 报名状态 `registration.status`：`0` 待审核、`1` 已通过、`2` 已驳回、`3` 已退赛/已取消
+- 复核状态 `registration.recheckStatus`：`0` 未复核、`1` 通过、`2` 不通过（`recheckReason` 为原因）
+- 检录状态 `checkin.status`：`0` 未签到、`1` 已签到；检录名单同时返回 `registrationStatus` 与 `checkinStatus`
+- 路跑成绩状态 `result.status`：`0` 未完赛、`1` 完赛、`2` 弃赛/未出发
+- 长跑记录状态 `runRecord.status`：`0` 待审核、`1` 已通过、`2` 已驳回、`3` 异常
+- 长跑异常类型 `anomalyType`：`1` 配速异常、`2` 打卡点缺失/顺序错误、`3` 里程异常、`4` 非任务有效期；异常处理状态 `status`：`0` 待处理、`1` 已判定无效（对应记录被驳回）、`2` 已恢复待审核
+- 体测记录状态 `fitnessRecord.status`：`1` 通过、`2` 需补测（不合格）、`3` 作废；成绩等级 `grade`：优秀/良好/及格/不及格
+- 补测资格状态 `fitnessEligibility.status`：`0` 未申请、`1` 待审核、`2` 已通过、`3` 已驳回；个人成绩接口同时返回 `eligibilityStatus`
+- 运动会项目类型 `meetItem.type`：`0` 径赛、`1` 田赛；赛程 `resultStatus`：`0` 未录成绩、`1` 已录成绩
+- 公告状态 `notice.status`：`0` 草稿、`1` 已发布；公告范围 `scope`：`0` 全校、`1` 指定学院（`collegeIds` 逗号分隔）
+- 问卷状态 `survey.status`：`0` 草稿、`1` 进行中、`2` 已结束
+- 反馈状态 `feedback.status`：`0` 待处理、`1` 已回复、`2` 已关闭
 
-## 已实现
+## 认证
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 后端连通性与数据库连接检查，返回 `service`、`version`、`time`、`db`（UP/DOWN）与 `onlineUsers` |
+| GET | `/api/auth/captcha` | 获取图形验证码，返回 `{ captchaKey, image }`（`image` 为 `data:image/png;base64,...`） |
+| POST | `/api/auth/login` | 请求 `{ username, password, captchaKey, captchaCode }`（账号支持用户名或学号）；返回 `{ accessToken, refreshToken, expiresIn, user }` |
+| POST | `/api/auth/refresh` | 请求 `{ refreshToken }`；返回 `{ accessToken, refreshToken, expiresIn, user }`，旧 refreshToken 失效 |
+| POST | `/api/auth/logout` | 退出登录，请求体可带 `{ refreshToken }`；当前 accessToken 与 refreshToken 加入黑名单 |
+| POST | `/api/auth/register` | 学生注册。请求 `{ username, password, realName, studentNo, gender, collegeId, majorId, className, phone }`，返回用户信息（不含密码/盐） |
+| GET | `/api/auth/me` | 当前登录用户信息（含 `collegeName`、`majorName`，不含 `password`/`salt`） |
+| PUT | `/api/auth/me` | 修改个人资料 `{ realName?, phone?, className? }`，返回最新用户信息 |
+| PUT | `/api/auth/password` | 修改密码 `{ oldPassword, newPassword }`（新密码 6-32 位且不能与原密码相同） |
+| POST | `/api/auth/avatar` | 上传头像（`multipart/form-data`，字段 `file`，仅图片，≤2MB），返回 `{ url }`，并同步更新用户头像 |
 
-## 认证（前端已封装，待后端接入）
-
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/api/auth/captcha` | 获取图形验证码，返回 `{ captchaKey, image }` |
-| POST | `/api/auth/login` | 登录，请求 `{ username, password, captchaKey, captchaCode }`，返回 `{ accessToken, refreshToken, user }` |
-| POST | `/api/auth/refresh` | 刷新令牌 |
-| POST | `/api/auth/logout` | 退出登录，清除 Session |
-| POST | `/api/auth/register` | 学生注册 |
-| GET | `/api/auth/me` | 当前登录用户信息 |
-| PUT | `/api/auth/me` | 修改个人资料 |
-| PUT | `/api/auth/password` | 修改密码 |
-| POST | `/api/auth/avatar` | 上传头像（`file`） |
+`user` 字段：`id, username, realName, studentNo, gender, collegeId, majorId, className, phone, avatar, role, status, lastLoginTime, createTime, collegeName, majorName`。
 
 ## 赛事与组别
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/events` | 赛事列表，支持关键词、状态与分页 |
-| GET | `/api/events/{id}` | 赛事详情与组别名额 |
-| POST | `/api/admin/events/save` | 新增/编辑赛事 |
-| POST | `/api/admin/events/status` | 变更赛事状态（发布/结束/下架） |
+| GET | `/api/events` | 赛事列表，支持 `keyword`、`type`、`status`、`page`、`size`，分页返回 |
+| GET | `/api/events/{id}` | 赛事详情，返回 `{ event, groups }` |
+| POST | `/api/admin/events/save` | 新增/编辑赛事（`name, type, description, location, signStart, signEnd, eventDate, cover, status`），`type` 仅允许 1-4 |
+| POST | `/api/admin/events/status` | 变更赛事状态 `{ id, status }`（0 草稿 / 1 发布 / 2 结束 / 3 下架） |
 | GET | `/api/admin/groups` | 某赛事下的组别列表（`eventId`） |
-| POST | `/api/admin/groups/save` | 新增/编辑组别（距离、名额、性别限制） |
-| POST | `/api/admin/groups/delete` | 删除组别 |
+| POST | `/api/admin/groups/save` | 新增/编辑组别（`eventId, name, distanceKm, quota, fee, genderLimit, status`） |
+| POST | `/api/admin/groups/delete` | 删除组别 `{ id }`（已有报名时禁止删除） |
+
+## 公开组织架构
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/org/colleges` | 学院列表（公开，用于注册/个人资料下拉） |
+| GET | `/api/org/majors` | 专业列表（公开，支持 `collegeId` 过滤） |
 
 ## 报名与审核
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/registrations` | 提交报名（后台校验名额、时间窗口、组别性别与资格） |
-| GET | `/api/registrations/my` | 我的报名 |
-| POST | `/api/registrations/{id}/cancel` | 取消报名 |
-| GET | `/api/admin/registrations` | 报名审核列表 |
-| POST | `/api/admin/registrations/{id}/review` | 审核通过/驳回 |
-| POST | `/api/admin/registrations/recheck` | 审核后资格复核 |
+| POST | `/api/registrations` | 提交报名。请求 `{ eventId, groupId, emergencyName, emergencyPhone, clothesSize }`；校验赛事已发布、报名时间窗口、组别启用、性别限制、名额、重复报名（2002）；成功返回报名信息（含 `bibNo`、`registrationId`） |
+| GET | `/api/registrations/my` | 我的报名（分页，支持 `status`），返回报名视图与赛事/组别名称 |
+| POST | `/api/registrations/{id}/cancel` | 取消报名（仅待审核/已通过可取消，释放名额） |
+| GET | `/api/admin/registrations` | 报名审核列表（分页，支持 `eventId, groupId, status, keyword`） |
+| POST | `/api/admin/registrations/{id}/review` | 审核 `{ pass, remark }`；驳回必填 `remark`；通过后返回 `{ registration, recheck: { passed, reason }, passed, reason }` |
+| POST | `/api/admin/registrations/recheck` | 按赛事复核已通过报名 `{ eventId }`，返回 `{ total, passed, failed }` |
 
 ## 检录与成绩
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/referee/checkin` | 一键检录签到核销（参赛号/学号） |
-| GET | `/api/referee/checkins` | 某赛事签到/未签到名单 |
-| POST | `/api/referee/results` | 路跑成绩录入 |
-| GET | `/api/results/my` | 学生查询个人成绩 |
-| GET | `/api/results` | 成绩榜（按组别/项目/关键词） |
-| GET | `/api/results/export` | 导出成绩（blob） |
+| POST | `/api/referee/checkin` | 一键检录 `{ registrationId? , bibNo? , code? }`（支持参赛号/学号/报名 ID）；重复检录返回 2001 |
+| GET | `/api/referee/checkins` | 检录名单（`eventId`，支持 `keyword`、`status`），返回 `list` 含 `registrationStatus`、`checkinStatus` |
+| POST | `/api/referee/results` | 路跑成绩录入 `{ registrationId, gunTime, chipTime }`（支持秒数或 `H:mm:ss`/`m'ss` 文本），重算排名与配速，返回 `{ id, paceSeconds, rankOverall, rankGroup, ... }` |
+| GET | `/api/results` | 成绩榜（支持 `eventId, groupId, keyword`），非分页 `list` |
+| GET | `/api/results/my` | 学生个人成绩 |
+| GET | `/api/results/export?eventId=` | 导出成绩 CSV（blob，UTF-8 BOM，仅管理员） |
 
 ## 运动会管理
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/admin/meet/items` | 比赛项目列表 |
-| POST | `/api/admin/meet/items/save` | 新增/编辑比赛项目 |
-| POST | `/api/admin/meet/items/delete` | 删除比赛项目 |
-| GET | `/api/admin/meet/schedule` | 赛程列表 |
-| POST | `/api/admin/meet/schedule/generate` | 自动生成赛程 |
-| POST | `/api/admin/meet/schedule/save` | 保存赛程编排 |
-| GET | `/api/admin/meet/orderbook` | 秩序册数据 |
-| POST | `/api/meet/units/convert` | 成绩单位换算（秒 / `m'ss` / 米 / 厘米等） |
-| GET | `/api/admin/meet/advancements` | 晋级名单 |
-| POST | `/api/admin/meet/advancements/generate` | 按组内名次生成晋级名单 |
-| POST | `/api/admin/meet/advancements/import` | 导入晋级名单（`file`） |
-| POST | `/api/referee/meet/results` | 运动会成绩录入（含换算、名次、破纪录） |
-| GET | `/api/meet/results` | 运动会成绩查询 |
-| GET | `/api/meet/results/awards` | 获奖名单 |
+| GET | `/api/admin/meet/items` | 比赛项目列表（`eventId` 过滤）；项目字段 `id, eventId, name, type(0 径赛/1 田赛), distanceOrSpec, genderScope, topN, byBestScore` |
+| POST | `/api/admin/meet/items/save` | 新增/编辑比赛项目（`topN` 1-20） |
+| POST | `/api/admin/meet/items/delete` | 删除比赛项目 `{ id }`（已有赛程不可删） |
+| GET | `/api/admin/meet/schedule` | 赛程列表（`eventId, itemId`），返回含项目/学生/成绩信息的赛程视图 |
+| POST | `/api/admin/meet/schedule/generate` | 自动编排赛程 `{ eventId, heatSize? }` |
+| POST | `/api/admin/meet/schedule/save` | 保存赛程编排（数组或 `{ eventId, list }`，含冲突校验） |
+| GET | `/api/admin/meet/orderbook` | 秩序册数据（`eventId`） |
+| POST | `/api/meet/units/convert` | 成绩单位换算 `{ value, unit }` 或 `{ text }`，支持秒 / `m'ss` / `H:mm:ss` / 米 / 厘米 |
+| GET | `/api/admin/meet/advancements` | 晋级名单（`eventId, itemId`） |
+| POST | `/api/admin/meet/advancements/generate` | 按组内名次生成晋级名单 `{ eventId, itemId, topN? }` |
+| POST | `/api/admin/meet/advancements/import` | 导入晋级名单（`multipart/form-data`：`file` + `eventId` + `itemId`；表头：学号/姓名/组次/名次/成绩），返回 `{ total, success, failures, count }` |
+| POST | `/api/referee/meet/results` | 运动会成绩录入 `{ scheduleId / registrationId?, rawScore 或 scoreText, remark? }`，完成单位换算、名次计算与破纪录判定，返回 `{ converted, rank, recordBroken }` |
+| GET | `/api/meet/results` | 运动会成绩查询（`eventId, itemId, keyword`），非分页 `list` |
+| GET | `/api/meet/results/awards` | 获奖名单（按项目 `topN` 过滤，标注冠军/亚军/季军/破纪录） |
 | GET | `/api/meet/results/my` | 我的运动会成绩 |
-| GET | `/api/meet/feedback` | 反馈列表 |
-| POST | `/api/meet/feedback` | 提交反馈 |
-| POST | `/api/admin/meet/feedback/{id}/reply` | 管理员回复反馈 |
+| GET | `/api/meet/feedback` | 反馈列表（管理员，`eventId, status` 过滤） |
+| POST | `/api/meet/feedback` | 学生提交反馈 `{ eventId, content, contact? }` |
+| POST | `/api/admin/meet/feedback/{id}/reply` | 管理员回复 `{ reply }` |
 
 ## 阳光长跑
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/run/tasks` | 进行中的跑步任务 |
-| POST | `/api/run/records` | 提交跑步记录 |
-| GET | `/api/run/records/my` | 我的跑步记录 |
-| GET | `/api/run/routes` | 路线与打卡点 |
+| GET | `/api/run/tasks` | 进行中的跑步任务（学生） |
+| GET | `/api/run/routes` | 路线与打卡点（学生，`taskId?`） |
+| POST | `/api/run/records` | 学生提交跑步记录。请求 `{ taskId, routeId, startTime, endTime, distanceM, checkpointIds: [] }`；后端计算用时/配速，检测异常类型 1-4，异常时记录 `status = 3` 并自动生成异常单 |
+| GET | `/api/run/records/my` | 我的跑步记录（`status` 过滤） |
 | GET | `/api/admin/run/tasks` | 任务管理列表 |
-| POST | `/api/admin/run/tasks/save` | 新增/编辑任务 |
-| POST | `/api/admin/run/tasks/status` | 任务上下线 |
-| GET | `/api/admin/run/routes` | 路线管理 |
-| POST | `/api/admin/run/routes/save` | 新增/编辑路线 |
-| POST | `/api/admin/run/checkpoints/save` | 新增/编辑打卡点 |
-| GET | `/api/admin/run/records` | 跑步记录审核列表 |
-| POST | `/api/admin/run/records/{id}/review` | 审核跑步记录 |
-| GET | `/api/admin/run/anomalies` | 异常记录检测结果 |
-| POST | `/api/admin/run/anomalies/{id}/handle` | 处理异常记录 |
+| POST | `/api/admin/run/tasks/save` | 新增/编辑任务（`term, name, startDate, endDate, requiredTimes, minDistanceM, maxDistanceM, paceMinS, paceMaxS, status`） |
+| POST | `/api/admin/run/tasks/status` | 任务上下线 `{ id, status }` |
+| GET | `/api/admin/run/routes` | 路线管理列表（含打卡点数量） |
+| POST | `/api/admin/run/routes/save` | 新增/编辑路线（`name, distanceM, status`） |
+| POST | `/api/admin/run/checkpoints/save` | 新增/编辑打卡点（`routeId, seq, name, longitude, latitude, status`；同路线顺序号唯一） |
+| GET | `/api/admin/run/records` | 跑步记录审核列表（`status, taskId, routeId, keyword`，分页） |
+| POST | `/api/admin/run/records/{id}/review` | 审核 `{ pass, remark }`（驳回必填原因） |
+| GET | `/api/admin/run/anomalies` | 异常记录列表（`type, status, eventId?` 过滤） |
+| POST | `/api/admin/run/anomalies/{id}/handle` | 处理异常 `{ status, remark? }`：`1` 判定无效（记录置为已驳回），`2` 恢复待审核（记录回到待审核）；记录处理人/时间/备注 |
 
 ## 体测管理
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/admin/fitness/projects` | 体测项目列表 |
-| POST | `/api/admin/fitness/projects/save` | 新增/编辑体测项目 |
-| GET | `/api/admin/fitness/standards` | 评分标准 |
-| POST | `/api/admin/fitness/standards/save` | 保存评分标准 |
-| GET | `/api/admin/fitness/records` | 体测成绩列表 |
-| POST | `/api/admin/fitness/records` | 录入体测成绩 |
-| POST | `/api/admin/fitness/records/import` | 批量导入体测成绩（`file`） |
-| POST | `/api/admin/fitness/records/recalculate` | 重算评分与等级 |
-| GET | `/api/admin/fitness/eligibility` | 补测资格名单 |
-| POST | `/api/admin/fitness/eligibility/review` | 补测资格审核 |
-| GET | `/api/fitness/my` | 我的体测成绩 |
-| GET | `/api/fitness/qr` | 体测成绩二维码（blob） |
+| GET | `/api/admin/fitness/projects` | 体测项目列表（`keyword`）；项目字段 `id, name, unit, weight` |
+| POST | `/api/admin/fitness/projects/save` | 新增/编辑体测项目（`name, unit, weight > 0`） |
+| GET | `/api/admin/fitness/standards` | 评分标准（`projectId, gender`） |
+| POST | `/api/admin/fitness/standards/save` | 保存评分标准（`projectId, gender, thresholdMin, thresholdMax, score 0-100`；区间不可重叠） |
+| GET | `/api/admin/fitness/records` | 体测成绩列表（`projectId, term, status, keyword`，分页） |
+| POST | `/api/admin/fitness/records` | 单条录入成绩 `{ userId, projectId, term, rawValue, testDate? }`，按性别与标准换算，返回 `{ score, grade, pass, ...记录 }` 并同步补测资格 |
+| POST | `/api/admin/fitness/records/import` | 批量导入（`multipart/form-data`：`file` + `projectId` + `term`；表头：学号/原始值），返回 `{ total, success, failures }` |
+| POST | `/api/admin/fitness/records/recalculate` | 按现有标准重算评分/等级/补测资格（可选 `projectId`），返回 `{ updated }` |
+| GET | `/api/admin/fitness/eligibility` | 补测资格名单（`term, status, keyword`） |
+| POST | `/api/admin/fitness/eligibility/review` | 补测资格审核 `{ id, pass, remark? }` |
+| GET | `/api/fitness/my` | 我的体测成绩（`term` 默认当前学期），返回 `{ term, items, records, totalScore（加权平均）, eligibility, eligibilityStatus }` |
+| GET | `/api/fitness/qr` | 体测成绩二维码（blob，PNG；`term?`） |
+
+评分规则：按项目 + 性别匹配 `[thresholdMin, thresholdMax]` 命中的标准得 `score`；`>=90` 优秀、`>=80` 良好、`>=60` 及格，否则不及格；不合格记录状态记为 `2`（需补测）并自动生成待审核补测资格。
 
 ## 内容运营
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/notices` | 公告通知列表 |
-| POST | `/api/admin/notices/save` | 发布/编辑公告 |
-| POST | `/api/admin/notices/status` | 公告上下架 |
-| GET | `/api/surveys` | 问卷列表 |
-| GET | `/api/surveys/{id}` | 问卷详情与题目 |
-| POST | `/api/surveys/{id}/answers` | 提交问卷作答 |
-| GET | `/api/admin/surveys` | 问卷管理列表 |
-| GET | `/api/admin/surveys/{id}/stats` | 问卷统计结果 |
+| GET | `/api/notices` | 公告列表（登录可见，支持 `keyword`、分页） |
+| POST | `/api/admin/notices/save` | 发布/编辑公告（`title, content, scope, collegeIds, status, publishTime?`） |
+| POST | `/api/admin/notices/status` | 公告上下架 `{ id, status }` |
+| GET | `/api/surveys` | 问卷列表（登录可见，分页，不含题目） |
+| GET | `/api/surveys/{id}` | 问卷详情与题目 `questions: [{ id, title, type(single/multiple/text), options[] }]` |
+| POST | `/api/surveys/{id}/answers` | 提交问卷作答 `{ answers: { questionId: value } }`；每人每问卷仅一次 |
+| GET | `/api/admin/surveys` | 问卷管理列表（含 `questionCount`） |
+| GET | `/api/admin/surveys/{id}/stats` | 问卷统计（回收份数与每题选项分布） |
 
-## 学生与组织架构
+## 学生与组织架构（管理端）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/admin/students` | 学生列表（筛选、分页） |
-| POST | `/api/admin/students/save` | 新增/编辑学生 |
-| POST | `/api/admin/students/status` | 启用/禁用学生账号 |
-| POST | `/api/admin/students/import` | 批量导入学生（`file`） |
-| GET | `/api/admin/students/import/template` | 下载导入模板（blob） |
-| GET | `/api/admin/colleges` | 学院列表 |
-| POST | `/api/admin/colleges/save` | 新增/编辑学院 |
-| GET | `/api/admin/majors` | 专业列表 |
-| POST | `/api/admin/majors/save` | 新增/编辑专业 |
+| GET | `/api/admin/students` | 学生列表（`keyword, collegeId, majorId, status`，分页） |
+| POST | `/api/admin/students/save` | 新增/编辑学生；新增时若未提供密码使用默认初始密码 `123456`，响应返回 `defaultPassword` |
+| POST | `/api/admin/students/status` | 启用/禁用学生账号 `{ id, status(0/1) }` |
+| POST | `/api/admin/students/import` | 批量导入学生（`multipart/form-data`，字段 `file`；表头：学号/姓名/性别/学院/专业/班级/手机号/账号，支持 xlsx/csv），返回 `{ total, success, failures: [{ row, reason }] }` |
+| GET | `/api/admin/students/import/template` | 下载导入模板（blob，xlsx） |
+| GET | `/api/admin/colleges` | 学院列表（分页，`keyword`） |
+| POST | `/api/admin/colleges/save` | 新增/编辑学院（`name, code, status`） |
+| GET | `/api/admin/majors` | 专业列表（支持 `collegeId, keyword`） |
+| POST | `/api/admin/majors/save` | 新增/编辑专业（`collegeId, name, code, status`） |
 
 ## 数据统计
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/admin/stats/overview` | 后台看板概览（赛事、报名、签到、长跑、体测） |
-| GET | `/api/admin/stats` | 统计图表数据（按维度与时间范围） |
+| GET | `/api/admin/stats/overview` | 后台看板概览：`activeEventCount, registrationTotal, checkinTotal, runRecordTotal, fitnessRecordTotal` 等统计 |
+| GET | `/api/admin/stats` | 图表数据（`type = registration/checkin/run/fitness/survey`，可选 `eventId`），返回 `{ type, categories, values }` |
+
+健康检查：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/health` | 返回 `service, version, time, db(UP/DOWN), onlineUsers` |
+
+## 联调数据与持久化
+
+- 当前后端以 `ApiStore` 统一种子数据提供全部接口；未配置 `backend/src/main/resources/db.properties` 时使用进程内数据，配置并连通 MySQL 后整体快照持久化到 `t_api_state` 表（首次执行时自动建表）。
+- 种子账号：`admin / 123456`（管理员）、`referee / 123456`（裁判）、学生 `20250101`~`20250104 / 123456`（张明、李华、王芳、赵强）。
+- 数据库结构见 `db/startline.sql`（已同步当前业务表与字段）；`db.properties` 由 `db.properties.example` 复制后填写，不要提交真实密码。
 
 ## 约定
 
-- 接口实现遵循 `controller → service → dao` 分层，DAO 统一使用 `PreparedStatement` 防止 SQL 注入。
-- 密码使用加盐 SHA-256 存储（`t_user.salt` + `t_user.password`），不存明文。
-- 接口定下来后，前后端各写各的，不要互相等；变更先改本文件。
+- 接口变更先改本文件，再同步前后端。
+- 统一使用 `PreparedStatement` 防 SQL 注入（数据库层），密码不存明文。

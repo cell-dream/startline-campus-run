@@ -24,7 +24,7 @@ describe('状态字典', () => {
   it('与整合文档附录 A 的取值一致', () => {
     expect(ROLE).toEqual({ STUDENT: 0, ADMIN: 1, REFEREE: 2 })
     expect(USER_STATUS).toEqual({ DISABLED: 0, NORMAL: 1 })
-    expect(EVENT_TYPE).toEqual({ ROAD_RACE: 0, SPORTS_MEET: 1 })
+    expect(EVENT_TYPE).toEqual({ ROAD_RACE: 1, SPORTS_MEET: 2, RUN: 3, FITNESS: 4 })
     expect(EVENT_STATUS).toEqual({ DRAFT: 0, PUBLISHED: 1, FINISHED: 2, OFFLINE: 3 })
     expect(REGISTRATION_STATUS).toEqual({ PENDING: 0, APPROVED: 1, REJECTED: 2, WITHDRAWN: 3 })
     expect(RECHECK_STATUS).toEqual({ UNCHECKED: 0, PASSED: 1, FAILED: 2 })

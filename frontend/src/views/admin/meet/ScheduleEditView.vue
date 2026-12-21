@@ -31,7 +31,7 @@ const orderbookLoading = ref(false)
 const orderbookRows = ref([])
 
 const eventOptions = computed(() => {
-  const meetEvents = events.value.filter((item) => Number(item.type) === 1)
+  const meetEvents = events.value.filter((item) => Number(item.type) === 2)
   return meetEvents.length > 0 ? meetEvents : events.value
 })
 
@@ -116,7 +116,17 @@ async function handleSave() {
   saving.value = true
   conflictMsg.value = ''
   try {
-    await saveSchedule({ eventId: eventId.value, schedules: rows.value })
+    const schedules = rows.value.map((row) => ({
+      id: row.id,
+      itemId: row.itemId,
+      round: row.round,
+      heat: row.heat,
+      lane: row.lane,
+      place: row.place,
+      startTime: row.startTime,
+      userId: row.userId
+    }))
+    await saveSchedule({ eventId: eventId.value, schedules })
     ElMessage.success('赛程调整已保存')
     await loadSchedule()
   } catch (error) {

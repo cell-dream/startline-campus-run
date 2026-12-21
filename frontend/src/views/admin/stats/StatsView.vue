@@ -53,10 +53,17 @@ function normalize(data) {
   }
 }
 
-function renderChart() {
+async function renderChart() {
   const data = chartData.value
   hasData.value = data.categories.length > 0
-  if (!chart || !hasData.value) {
+  if (!hasData.value) {
+    return
+  }
+  await nextTick()
+  if (!chart && chartRef.value) {
+    chart = echarts.init(chartRef.value)
+  }
+  if (!chart) {
     return
   }
   chart.setOption(
@@ -103,7 +110,7 @@ async function load() {
     loading.value = false
   }
   await nextTick()
-  renderChart()
+  await renderChart()
 }
 
 async function loadEvents() {
@@ -123,12 +130,8 @@ function handleResize() {
 watch([type, eventId], load)
 
 onMounted(async () => {
+  window.addEventListener('resize', handleResize)
   await loadEvents()
-  await nextTick()
-  if (chartRef.value) {
-    chart = echarts.init(chartRef.value)
-    window.addEventListener('resize', handleResize)
-  }
   await load()
 })
 

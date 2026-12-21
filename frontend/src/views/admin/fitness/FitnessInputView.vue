@@ -102,12 +102,17 @@ async function submitImport(file) {
   return data
 }
 
+let ready = false
+
 watch([projectId, term], () => {
-  search()
+  if (ready) {
+    search()
+  }
 })
 
 onMounted(async () => {
   await loadProjects()
+  ready = true
   await load()
 })
 </script>

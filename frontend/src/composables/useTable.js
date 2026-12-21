@@ -17,8 +17,17 @@ export function useTable(fetcher, options = {}) {
     loading.value = true
     try {
       const data = await fetcher({ ...query, page: pagination.page, size: pagination.size })
-      list.value = Array.isArray(data?.list) ? data.list : []
-      total.value = Number(data?.total) || 0
+      const rows = Array.isArray(data?.list)
+        ? data.list
+        : Array.isArray(data?.records)
+          ? data.records
+          : Array.isArray(data?.rows)
+            ? data.rows
+            : Array.isArray(data?.items)
+              ? data.items
+              : []
+      list.value = rows
+      total.value = Number(data?.total ?? data?.totalCount ?? rows.length) || 0
       return data
     } catch {
       return null

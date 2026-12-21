@@ -45,8 +45,12 @@ async function handleDownload() {
   if (!props.downloadTemplate) {
     return
   }
-  const response = await props.downloadTemplate()
-  saveBlobResponse(response, props.templateName)
+  try {
+    const response = await props.downloadTemplate()
+    saveBlobResponse(response, props.templateName)
+  } catch {
+    ElMessage.error('模板下载失败，请稍后重试')
+  }
 }
 
 function normalizeReceipt(data) {

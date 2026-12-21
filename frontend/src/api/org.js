@@ -5,6 +5,14 @@ export function fetchColleges(params = {}, config = {}) {
   return request.get('/admin/colleges', { params, ...config })
 }
 
+export function fetchPublicColleges(params = {}, config = {}) {
+  return request.get('/org/colleges', { params, ...config })
+}
+
+export function fetchPublicMajors(params = {}, config = {}) {
+  return request.get('/org/majors', { params, ...config })
+}
+
 export function saveCollege(data) {
   return request.post('/admin/colleges/save', data)
 }

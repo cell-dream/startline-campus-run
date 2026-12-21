@@ -11,10 +11,28 @@ function emptySession() {
     username: '',
     realName: '',
     role: null,
+    avatar: '',
     accessToken: '',
     refreshToken: '',
     expireAt: 0
   }
+}
+
+function normalizeSession(input) {
+  const session = { ...emptySession(), ...(input || {}) }
+  if (session.role === null || session.role === undefined || session.role === '') {
+    session.role = null
+  } else {
+    session.role = Number(session.role)
+    if (Number.isNaN(session.role)) {
+      session.role = null
+    }
+  }
+  if (session.id !== null && session.id !== undefined && session.id !== '') {
+    const id = Number(session.id)
+    session.id = Number.isNaN(id) ? session.id : id
+  }
+  return session
 }
 
 function getStorage() {
@@ -46,7 +64,7 @@ function readStoredSession() {
       return emptySession()
     }
 
-    return { ...emptySession(), ...parsed }
+    return normalizeSession(parsed)
   } catch {
     return emptySession()
   }
@@ -71,6 +89,7 @@ export const useUserStore = defineStore('user', {
         username: this.username,
         realName: this.realName,
         role: this.role,
+        avatar: this.avatar,
         accessToken: this.accessToken,
         refreshToken: this.refreshToken,
         expireAt: this.expireAt
@@ -78,7 +97,11 @@ export const useUserStore = defineStore('user', {
       storage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session))
     },
     setSession(session) {
-      this.$patch({ ...emptySession(), ...session })
+      this.$patch(normalizeSession(session))
+      this.persist()
+    },
+    patchProfile(fields) {
+      this.$patch(fields || {})
       this.persist()
     },
     clearSession() {

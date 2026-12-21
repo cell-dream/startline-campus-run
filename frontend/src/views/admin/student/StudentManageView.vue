@@ -228,6 +228,9 @@ onMounted(loadOrg)
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑学生' : '新增学生'" width="540px">
+      <p v-if="!form.id" class="muted" style="margin-bottom: 10px">
+        新增学生默认初始密码为 123456，请提醒学生登录后及时修改。
+      </p>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="账号" prop="username">
           <el-input v-model="form.username" placeholder="登录账号" />

@@ -7,7 +7,7 @@ import UnitConvertInput from '@/components/business/UnitConvertInput.vue'
 import { fetchEvents } from '@/api/event'
 import { saveResult } from '@/api/referee'
 import { fetchResults } from '@/api/result'
-import { RESULT_STATUS } from '@/constants/dictionary'
+import { RESULT_STATUS, EVENT_TYPE } from '@/constants/dictionary'
 import { toList } from '@/utils/data'
 import { formatPace, formatRaceTime } from '@/utils/format'
 
@@ -29,7 +29,12 @@ const form = reactive({
 
 async function loadEvents() {
   try {
-    const data = await fetchEvents({ page: 1, size: 100 })
+    const data = await fetchEvents({
+      page: 1,
+      size: 100,
+      type: EVENT_TYPE.ROAD_RACE,
+      status: 1
+    })
     events.value = toList(data)
     if (!eventId.value && events.value.length > 0) {
       eventId.value = events.value[0].id
@@ -75,7 +80,11 @@ async function submit() {
     ElMessage.warning('完赛必须填写芯片成绩')
     return
   }
-  const registrationId = current.value.registrationId ?? current.value.id
+  const registrationId = current.value.registrationId
+  if (!registrationId) {
+    ElMessage.error('缺少报名记录 ID，无法保存成绩')
+    return
+  }
   saving.value = true
   try {
     await saveResult({

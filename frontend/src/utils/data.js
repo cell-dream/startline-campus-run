@@ -2,8 +2,14 @@ export function toList(data) {
   if (Array.isArray(data)) {
     return data
   }
-  if (data && Array.isArray(data.list)) {
-    return data.list
+  if (!data || typeof data !== 'object') {
+    return []
+  }
+  const candidates = [data.list, data.records, data.rows, data.items]
+  for (let index = 0; index < candidates.length; index += 1) {
+    if (Array.isArray(candidates[index])) {
+      return candidates[index]
+    }
   }
   return []
 }

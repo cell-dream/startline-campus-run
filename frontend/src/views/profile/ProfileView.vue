@@ -81,6 +81,10 @@ async function loadProfile() {
     profileForm.className = me.className || ''
     profileForm.studentNo = me.studentNo || ''
     profileForm.username = me.username || ''
+    user.patchProfile({
+      realName: me.realName || user.realName,
+      avatar: me.avatar || ''
+    })
   } finally {
     loading.value = false
   }
@@ -92,6 +96,7 @@ async function handleAvatar(file) {
   const url = data?.url || data?.avatar
   if (url) {
     info.value = { ...info.value, avatar: url }
+    user.patchProfile({ avatar: url })
   }
 }
 

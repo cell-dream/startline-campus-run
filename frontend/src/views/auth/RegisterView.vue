@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { registerStudent } from '@/api/auth'
-import { fetchColleges, fetchMajors } from '@/api/org'
+import { fetchPublicColleges, fetchPublicMajors } from '@/api/org'
 import { toList } from '@/utils/data'
 import { isPhone, isStudentNo } from '@/utils/validate'
 
@@ -81,7 +81,7 @@ const rules = {
 
 async function loadColleges() {
   try {
-    const data = await fetchColleges({}, { silent: true })
+    const data = await fetchPublicColleges({}, { silent: true })
     colleges.value = toList(data)
   } catch {
     colleges.value = []
@@ -95,7 +95,7 @@ async function handleCollegeChange() {
     return
   }
   try {
-    const data = await fetchMajors({ collegeId: form.collegeId }, { silent: true })
+    const data = await fetchPublicMajors({ collegeId: form.collegeId }, { silent: true })
     majors.value = toList(data)
   } catch {
     majors.value = []

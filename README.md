@@ -16,12 +16,11 @@ startline-campus-run/
 │  ├─ pom.xml
 │  └─ src/main/
 │     ├─ java/com/startline/api/
-│     │  ├─ controller/      # Servlet 接口（HealthServlet 等）
-│     │  ├─ service/         # 业务接口与实现
-│     │  ├─ dao/             # 数据访问接口与实现
-│     │  ├─ entity/          # 实体类
+│     │  ├─ controller/      # Servlet 接口（认证、赛事、报名、检录、成绩、长跑、体测、内容、统计等）
+│     │  ├─ common/          # 统一响应/异常、分页基类、参数解析、Excel 与上传工具
+│     │  ├─ security/        # JWT 签发校验、AuthFilter 统一鉴权
+│     │  ├─ store/           # ApiStore 联调数据仓库（可选持久化到 t_api_state）
 │     │  ├─ util/            # DBUtil（HikariCP）、JsonUtil
-│     │  ├─ filter/          # EncodingFilter、CorsFilter
 │     │  └─ listener/        # AppContextListener、OnlineUserListener
 │     ├─ resources/          # db.properties.example（本地复制为 db.properties）
 │     └─ webapp/             # login.html 验收页、WEB-INF/web.xml
@@ -34,7 +33,7 @@ startline-campus-run/
 │  ├─ tests/                 # Vitest 单元测试
 │  └─ Dockerfile  nginx/     # 容器化与 Nginx 配置
 ├─ db/
-│  └─ startline.sql          # 建库脚本（startline_campus_run，14 张表 + 初始数据）
+│  └─ startline.sql          # 建库脚本（startline_campus_run，25 张表 + 初始数据）
 ├─ docs/
 │  ├─ api.md                 # 前后端接口契约
 │  ├─ design/                # 整合文档、前端文档、后端文档、用例图（drawio）
@@ -81,7 +80,7 @@ startline-campus-run/
 
 ### 1. 数据库
 
-在项目根目录执行数据库脚本（会创建 `startline_campus_run` 数据库、14 张表和初始数据，可重复执行）：
+在项目根目录执行数据库脚本（会创建 `startline_campus_run` 数据库、25 张表和初始数据，可重复执行）：
 
 ```bash
 mysql -uroot -p --default-character-set=utf8mb4 < db/startline.sql
@@ -187,4 +186,4 @@ cd frontend && npm run build
 
 ## 项目状态
 
-第 1 周（需求与设计）：整合文档、14 张表的建库脚本、界面原型、可运行工程框架与 32 个前端页面已完成；后端业务接口按 `docs/api.md` 持续接入中，2027 年 1 月答辩。
+第 1 周（需求与设计）：整合文档、建库脚本、界面原型、可运行工程框架与 32 个前端页面已完成；后端业务接口按 `docs/api.md` 持续接入中，2027 年 1 月答辩。

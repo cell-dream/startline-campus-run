@@ -20,8 +20,10 @@ const STATUS_GROUPS = {
     2: { label: '限女', tone: 'success' }
   },
   eventType: {
-    0: { label: '路跑', tone: 'primary' },
-    1: { label: '运动会', tone: 'warning' }
+    1: { label: '路跑', tone: 'primary' },
+    2: { label: '运动会', tone: 'warning' },
+    3: { label: '阳光长跑', tone: 'success' },
+    4: { label: '体测', tone: 'info' }
   },
   eventStatus: {
     0: { label: '草稿', tone: 'info' },

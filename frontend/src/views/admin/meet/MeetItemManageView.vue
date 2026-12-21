@@ -35,7 +35,7 @@ const rules = {
 }
 
 const eventOptions = computed(() => {
-  const meetEvents = events.value.filter((item) => Number(item.type) === 1)
+  const meetEvents = events.value.filter((item) => Number(item.type) === 2)
   return meetEvents.length > 0 ? meetEvents : events.value
 })
 
