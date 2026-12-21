@@ -43,16 +43,16 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 ### 鉴权与权限
 
 - 登录成功后前端在请求头携带 `Authorization: Bearer <accessToken>`。
-- access token 有效期 2 小时，refresh token 有效期 7 天；JWT HS256，密钥取环境变量 `JWT_SECRET`（未配置时使用本地默认密钥）。
+- access token 有效期 2 小时，refresh token 有效期 7 天；JWT HS256，密钥取环境变量 `JWT_SECRET`（未配置时使用本次启动随机密钥，重启后需重新登录）。
 - `POST /auth/refresh` 会轮换令牌：旧 refreshToken 立即作废，返回新的 `accessToken`/`refreshToken`。前端在 401 时自动尝试刷新并重试原请求，失败则清理会话跳转登录。
 - 退出登录把当前 accessToken 与请求体中的 `refreshToken` 加入黑名单；黑名单令牌再访问返回 401。
-- 公开接口：`GET /health`、`/auth/captcha`、`/auth/login`、`/auth/register`、`/auth/refresh`、`GET /org/colleges`、`GET /org/majors`。公开接口如携带有效 Bearer 也会附带当前用户身份（不强制登录）。
+- 公开接口：`GET /health`、`GET /auth/public-key`、`/auth/captcha`、`/auth/login`、`/auth/register`、`/auth/refresh`、`GET /org/colleges`、`GET /org/majors`。公开接口如携带有效 Bearer 也会附带当前用户身份（不强制登录）。
 - 角色权限：
   - `role = 0` 学生：可访问 `/registrations*`、`/run/*`、`/fitness/*`、`POST /meet/feedback`，以及登录可读的 `/events*`、`/results*`、`/meet/results*`、`/notices`、`/surveys*`。
   - `role = 1` 赛事管理员：可访问全部 `/admin/*`，以及 `/referee/*`。
   - `role = 2` 裁判/检录员：可访问 `/referee/*`，以及 `/admin/fitness/projects`、`/admin/fitness/standards`（GET）和 `/admin/fitness/records*`（GET/POST/导入/重算）。
 - 未认证/令牌失效：HTTP 401 + `code = 1002`；权限不足：HTTP 403 + `code = 1003`。
-- 密码使用盐值 SHA-256 存储；登录支持用户名或学号，滑块拼图验证码一次性使用、5 分钟过期；每次登录尝试无论成功失败都会消耗当前验证码。
+- 密码传输使用 **RSA-OAEP-256** 加密：前端先取 `/auth/public-key`，把明文密码加密成 Base64 的 `encryptedPassword` 字段提交，网络中不出现明文密码；后端解密后再做盐值 SHA-256 校验与存储。滑块拼图验证码一次性使用、5 分钟过期；每次登录尝试无论成功失败都会消耗当前验证码。
 
 ### 错误码
 
@@ -90,11 +90,12 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| GET | `/api/auth/public-key` | 获取密码传输加密公钥，返回 `{ publicKey, algorithm: "RSA-OAEP-256" }`（`publicKey` 为 SPKI DER 的 Base64） |
 | GET | `/api/auth/captcha` | 获取滑块拼图验证码，返回 `{ captchaKey, bgImage, pieceImage, bgWidth, bgHeight, pieceSize, pieceY }`（图片为 `data:image/png;base64,...`，目标横坐标不返回） |
-| POST | `/api/auth/login` | 请求 `{ username, password, captchaKey, captchaX }`，`captchaX` 为拼图块左边缘逻辑横坐标整数（范围 `0 ~ bgWidth - pieceSize`，后端允许 ±5 误差）；账号支持用户名或学号；返回 `{ accessToken, refreshToken, expiresIn, user }` |
+| POST | `/api/auth/login` | 请求 `{ username, encryptedPassword, captchaKey, captchaX }`，`encryptedPassword` 为 RSA-OAEP-256 加密后的 Base64 密码，`captchaX` 为拼图块左边缘逻辑横坐标整数（范围 `0 ~ bgWidth - pieceSize`，后端允许 ±5 误差）；账号支持用户名或学号；返回 `{ accessToken, refreshToken, expiresIn, user }` |
 | POST | `/api/auth/refresh` | 请求 `{ refreshToken }`；返回 `{ accessToken, refreshToken, expiresIn, user }`，旧 refreshToken 失效 |
 | POST | `/api/auth/logout` | 退出登录，请求体可带 `{ refreshToken }`；当前 accessToken 与 refreshToken 加入黑名单 |
-| POST | `/api/auth/register` | 学生注册。请求 `{ username, password, realName, studentNo, gender, collegeId, majorId, className, phone }`，返回用户信息（不含密码/盐） |
+| POST | `/api/auth/register` | 学生注册。请求 `{ username, encryptedPassword, realName, studentNo, gender, collegeId, majorId, className, phone }`（密码同样用 RSA-OAEP-256 加密），返回用户信息（不含密码/盐） |
 | GET | `/api/auth/me` | 当前登录用户信息（含 `collegeName`、`majorName`，不含 `password`/`salt`） |
 | PUT | `/api/auth/me` | 修改个人资料 `{ realName?, phone?, className? }`，返回最新用户信息 |
 | PUT | `/api/auth/password` | 修改密码 `{ oldPassword, newPassword }`（新密码 6-32 位且不能与原密码相同） |

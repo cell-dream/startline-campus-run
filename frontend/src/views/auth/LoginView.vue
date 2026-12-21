@@ -1,11 +1,12 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { fetchCaptcha, login as apiLogin } from '@/api/auth'
+import { fetchCaptcha, fetchPublicKey, login as apiLogin } from '@/api/auth'
 import SliderCaptcha from '@/components/business/SliderCaptcha.vue'
 import { getRoleHome } from '@/router/guards'
 import { useUserStore } from '@/stores/user'
+import { encryptPassword } from '@/utils/passwordCrypto'
 import { normalizeCaptchaImage } from '@/utils/sliderCaptcha'
 
 defineOptions({ name: 'LoginView' })
@@ -18,6 +19,7 @@ const formRef = ref()
 const sliderRef = ref()
 const submitting = ref(false)
 const captchaLoading = ref(false)
+const captchaVisible = ref(false)
 
 const captchaKey = ref('')
 const bgImage = ref('')
@@ -27,6 +29,7 @@ const bgHeight = ref(160)
 const pieceSize = ref(46)
 const pieceY = ref(0)
 const captchaX = ref(null)
+const publicKey = ref('')
 
 const form = reactive({
   username: '',
@@ -50,6 +53,13 @@ function normalizeCaptcha(data) {
   }
 }
 
+function clearCaptcha() {
+  captchaKey.value = ''
+  bgImage.value = ''
+  pieceImage.value = ''
+  captchaX.value = null
+}
+
 async function loadCaptcha() {
   captchaLoading.value = true
   captchaX.value = null
@@ -65,21 +75,28 @@ async function loadCaptcha() {
     pieceY.value = captcha.pieceY
     sliderRef.value?.reset()
   } catch {
-    captchaKey.value = ''
-    bgImage.value = ''
-    pieceImage.value = ''
+    clearCaptcha()
     sliderRef.value?.reset()
   } finally {
     captchaLoading.value = false
   }
 }
 
-async function submit() {
-  if (submitting.value) {
-    return
+async function loadPublicKey() {
+  if (publicKey.value) {
+    return publicKey.value
   }
-  if (captchaX.value === null) {
-    ElMessage.warning('请先拖动滑块完成拼图')
+  const data = await fetchPublicKey()
+  const key = data?.publicKey || data?.key || ''
+  if (!key) {
+    throw new Error('服务端未返回公钥')
+  }
+  publicKey.value = key
+  return key
+}
+
+async function submit() {
+  if (submitting.value || captchaVisible.value) {
     return
   }
   if (!formRef.value) {
@@ -89,11 +106,30 @@ async function submit() {
   if (!valid) {
     return
   }
-  submitting.value = true
+  captchaX.value = null
+  captchaVisible.value = true
   try {
+    await Promise.all([loadCaptcha(), loadPublicKey()])
+  } catch {
+    captchaVisible.value = false
+    ElMessage.error('安全验证初始化失败，请刷新页面重试')
+  }
+}
+
+async function handleSlideConfirm(x) {
+  if (submitting.value) {
+    return
+  }
+  captchaX.value = x
+  submitting.value = true
+  let requestSent = false
+  try {
+    const key = await loadPublicKey()
+    const encryptedPassword = await encryptPassword(form.password, key)
+    requestSent = true
     const data = await apiLogin({
       username: form.username.trim(),
-      password: form.password,
+      encryptedPassword,
       captchaKey: captchaKey.value,
       captchaX: captchaX.value
     })
@@ -107,10 +143,17 @@ async function submit() {
       refreshToken: data?.refreshToken ?? '',
       expireAt: Date.now() + 2 * 60 * 60 * 1000
     })
+    captchaVisible.value = false
     ElMessage.success('登录成功')
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : ''
     await router.replace(redirect || getRoleHome(user.role))
   } catch {
+    // 登录失败（密码错误或验证码失效）后重新获取验证码，弹窗保持打开
+    if (!requestSent) {
+      ElMessage.error('密码加密失败，请刷新页面重试')
+    }
+    publicKey.value = ''
     captchaX.value = null
     sliderRef.value?.reset()
     await loadCaptcha()
@@ -119,12 +162,13 @@ async function submit() {
   }
 }
 
-function handleSlideConfirm(x) {
-  captchaX.value = x
-  submit()
+function handleCaptchaClosed() {
+  if (submitting.value) {
+    return
+  }
+  captchaX.value = null
+  sliderRef.value?.reset()
 }
-
-onMounted(loadCaptcha)
 </script>
 
 <template>
@@ -158,27 +202,7 @@ onMounted(loadCaptcha)
               @keyup.enter="submit"
             />
           </el-form-item>
-          <el-form-item label="安全验证">
-            <SliderCaptcha
-              ref="sliderRef"
-              :captcha-key="captchaKey"
-              :bg-image="bgImage"
-              :piece-image="pieceImage"
-              :bg-width="bgWidth"
-              :bg-height="bgHeight"
-              :piece-size="pieceSize"
-              :piece-y="pieceY"
-              :loading="captchaLoading"
-              @confirm="handleSlideConfirm"
-              @refresh="loadCaptcha"
-            />
-          </el-form-item>
-          <el-button
-            class="auth-form__submit"
-            type="primary"
-            :loading="submitting"
-            @click="submit"
-          >
+          <el-button class="auth-form__submit" type="primary" :loading="submitting" @click="submit">
             登 录
           </el-button>
         </el-form>
@@ -188,4 +212,42 @@ onMounted(loadCaptcha)
       </div>
     </div>
   </section>
+
+  <el-dialog
+    v-model="captchaVisible"
+    title="安全验证"
+    width="min(400px, 92vw)"
+    class="login-captcha-dialog"
+    append-to-body
+    :close-on-click-modal="false"
+    :close-on-press-escape="!submitting"
+    :show-close="!submitting"
+    @closed="handleCaptchaClosed"
+  >
+    <p class="captcha-dialog-tip">请拖动滑块完成拼图，验证通过后自动登录</p>
+    <SliderCaptcha
+      ref="sliderRef"
+      :captcha-key="captchaKey"
+      :bg-image="bgImage"
+      :piece-image="pieceImage"
+      :bg-width="bgWidth"
+      :bg-height="bgHeight"
+      :piece-size="pieceSize"
+      :piece-y="pieceY"
+      :loading="captchaLoading || submitting"
+      @confirm="handleSlideConfirm"
+      @refresh="loadCaptcha"
+    />
+    <template #footer>
+      <el-button :disabled="submitting" @click="captchaVisible = false">取消</el-button>
+    </template>
+  </el-dialog>
 </template>
+
+<style scoped>
+.captcha-dialog-tip {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+</style>

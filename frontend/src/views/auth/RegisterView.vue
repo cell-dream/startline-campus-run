@@ -2,9 +2,10 @@
 import { onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { registerStudent } from '@/api/auth'
+import { fetchPublicKey, registerStudent } from '@/api/auth'
 import { fetchPublicColleges, fetchPublicMajors } from '@/api/org'
 import { toList } from '@/utils/data'
+import { encryptPassword } from '@/utils/passwordCrypto'
 import { isPhone, isStudentNo } from '@/utils/validate'
 
 defineOptions({ name: 'RegisterView' })
@@ -14,6 +15,7 @@ const formRef = ref()
 const submitting = ref(false)
 const colleges = ref([])
 const majors = ref([])
+const publicKey = ref('')
 
 const form = reactive({
   username: '',
@@ -102,6 +104,19 @@ async function handleCollegeChange() {
   }
 }
 
+async function loadPublicKey() {
+  if (publicKey.value) {
+    return publicKey.value
+  }
+  const data = await fetchPublicKey()
+  const key = data?.publicKey || data?.key || ''
+  if (!key) {
+    throw new Error('服务端未返回公钥')
+  }
+  publicKey.value = key
+  return key
+}
+
 async function submit() {
   if (!formRef.value) {
     return
@@ -111,10 +126,14 @@ async function submit() {
     return
   }
   submitting.value = true
+  let requestSent = false
   try {
+    const key = await loadPublicKey()
+    const encryptedPassword = await encryptPassword(form.password, key)
+    requestSent = true
     await registerStudent({
       username: form.username.trim(),
-      password: form.password,
+      encryptedPassword,
       realName: form.realName.trim(),
       studentNo: form.studentNo.trim(),
       gender: form.gender,
@@ -125,12 +144,20 @@ async function submit() {
     })
     ElMessage.success('注册成功，请登录')
     await router.replace('/login')
+  } catch {
+    if (!requestSent) {
+      ElMessage.error('密码加密失败，请刷新页面重试')
+    }
+    publicKey.value = ''
   } finally {
     submitting.value = false
   }
 }
 
-onMounted(loadColleges)
+onMounted(() => {
+  loadColleges()
+  loadPublicKey().catch(() => {})
+})
 </script>
 
 <template>

@@ -2,10 +2,14 @@ package com.startline.api.service;
 
 import com.startline.api.entity.User;
 
-/**
- * 用户业务接口。
- */
+import java.util.Map;
+
+/** 用户业务接口：注册、登录、查询当前用户。 */
 public interface UserService {
 
-    User findByUsername(String username);
+    User register(Map<String, Object> body);
+
+    User login(String account, String password);
+
+    User findById(long id);
 }

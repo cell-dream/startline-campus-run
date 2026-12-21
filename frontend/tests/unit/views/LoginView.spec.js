@@ -2,14 +2,20 @@ import { createApp, nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fetchCaptcha, login } = vi.hoisted(() => ({
+const { fetchCaptcha, fetchPublicKey, login } = vi.hoisted(() => ({
   fetchCaptcha: vi.fn(),
+  fetchPublicKey: vi.fn(),
   login: vi.fn()
 }))
 
 vi.mock('@/api/auth', () => ({
   fetchCaptcha,
+  fetchPublicKey,
   login
+}))
+
+vi.mock('@/utils/passwordCrypto', () => ({
+  encryptPassword: vi.fn(async (plain) => `ENC:${plain}`)
 }))
 
 const { default: router } = await import('@/router')
@@ -52,8 +58,10 @@ describe('LoginView 滑块验证码', () => {
 
   beforeEach(async () => {
     fetchCaptcha.mockReset()
+    fetchPublicKey.mockReset()
     login.mockReset()
     fetchCaptcha.mockResolvedValue(CAPTCHA)
+    fetchPublicKey.mockResolvedValue({ publicKey: 'test-public-key', algorithm: 'RSA-OAEP-256' })
 
     originalResizeObserver = globalThis.ResizeObserver
     globalThis.ResizeObserver = class {
@@ -88,49 +96,59 @@ describe('LoginView 滑块验证码', () => {
     app?.unmount()
     app = null
     container?.remove()
+    document.querySelectorAll('.el-overlay').forEach((el) => el.remove())
     HTMLElement.prototype.getBoundingClientRect = originalRect
     globalThis.ResizeObserver = originalResizeObserver
   })
 
-  it('页面打开即加载滑块验证码且未拖动时不会调用登录接口', async () => {
-    expect(fetchCaptcha).toHaveBeenCalledTimes(1)
-    const bg = container.querySelector('.slider-captcha__bg')
-    const piece = container.querySelector('.slider-captcha__piece')
-    expect(bg.getAttribute('src')).toBe(CAPTCHA.bgImage)
-    expect(piece.getAttribute('src')).toBe(CAPTCHA.pieceImage)
-
+  async function fillAndOpenDialog() {
     setInput(container.querySelectorAll('input')[0], 'admin')
     setInput(container.querySelectorAll('input')[1], '123456')
     await nextTick()
     container.querySelector('.auth-form__submit').click()
     await flush()
+    await flush()
+    await nextTick()
+  }
 
+  it('页面打开不加载验证码，填写账密点击登录后弹出验证码窗口', async () => {
+    expect(fetchCaptcha).not.toHaveBeenCalled()
+    expect(document.querySelector('.slider-captcha')).toBeNull()
+
+    await fillAndOpenDialog()
+
+    expect(fetchCaptcha).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).toContain('安全验证')
+    const bg = document.querySelector('.slider-captcha__bg')
+    const piece = document.querySelector('.slider-captcha__piece')
+    expect(bg.getAttribute('src')).toBe(CAPTCHA.bgImage)
+    expect(piece.getAttribute('src')).toBe(CAPTCHA.pieceImage)
     expect(login).not.toHaveBeenCalled()
   })
 
-  it('拖动滑块松手后提交 captchaX 并在登录失败后重置并刷新验证码', async () => {
+  it('弹窗内拖动滑块松手后提交 captchaX 并在登录失败后重置并刷新验证码', async () => {
     login.mockRejectedValueOnce(new Error('登录失败'))
-    setInput(container.querySelectorAll('input')[0], 'admin')
-    setInput(container.querySelectorAll('input')[1], '123456')
-    await nextTick()
+    await fillAndOpenDialog()
 
-    const knob = container.querySelector('.slider-captcha__knob')
+    const knob = document.querySelector('.slider-captcha__knob')
     knob.dispatchEvent(pointerEvent('pointerdown', { clientX: 10 }))
     knob.dispatchEvent(pointerEvent('pointermove', { clientX: 266 }))
     await nextTick()
     knob.dispatchEvent(pointerEvent('pointerup', { clientX: 266 }))
     await flush()
     await flush()
+    await nextTick()
 
     expect(login).toHaveBeenCalledTimes(1)
     expect(login).toHaveBeenCalledWith({
       username: 'admin',
-      password: '123456',
+      encryptedPassword: 'ENC:123456',
       captchaKey: CAPTCHA.captchaKey,
       captchaX: 254
     })
     expect(login.mock.calls[0][0]).not.toHaveProperty('captchaCode')
+    expect(login.mock.calls[0][0]).not.toHaveProperty('password')
     expect(fetchCaptcha).toHaveBeenCalledTimes(2)
-    expect(container.querySelector('.slider-captcha__knob').style.left).toBe('4px')
+    expect(document.querySelector('.slider-captcha__knob').style.left).toBe('4px')
   })
 })

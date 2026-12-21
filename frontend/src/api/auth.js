@@ -5,6 +5,10 @@ export function fetchHealth() {
   return request.get('/health')
 }
 
+export function fetchPublicKey() {
+  return request.get('/auth/public-key')
+}
+
 export function fetchCaptcha() {
   return request.get('/auth/captcha', { params: { t: Date.now() } })
 }
@@ -21,8 +25,8 @@ export function refreshToken(data) {
   return request.post('/auth/refresh', data)
 }
 
-export function logout() {
-  return request.post('/auth/logout')
+export function logout(data = {}) {
+  return request.post('/auth/logout', data)
 }
 
 export function fetchMe() {

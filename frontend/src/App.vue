@@ -91,7 +91,7 @@ const adminMenus = [
 
 async function handleLogout() {
   try {
-    await apiLogout()
+    await apiLogout({ refreshToken: user.refreshToken })
   } catch {
     // 忽略退出接口异常，本地登录态照常清理
   } finally {
