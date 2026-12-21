@@ -2,7 +2,7 @@
 
 > **文档版本**：V3.1（网页端范围调整版）
 > **上游依据**：《StartLine-整合文档》第 5/6/9/10 章（功能清单、模块需求说明、页面清单、接口契约）
-> **适用对象**：孙肇宏（前端负责人）；后端对接人：文志宇
+> **适用对象**：前端负责人；后端对接人：后端负责人
 > **仓库**：[cell-dream/startline-campus-run](https://github.com/cell-dream/startline-campus-run) `frontend/` 目录
 
 ---
