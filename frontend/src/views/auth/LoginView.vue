@@ -144,6 +144,11 @@ async function handleSlideConfirm(x) {
       refreshToken: data?.refreshToken ?? '',
       expireAt: Date.now() + 2 * 60 * 60 * 1000
     })
+    try {
+      sessionStorage.setItem('startline_intro_pending', '1')
+    } catch {
+      // 忽略隐私模式下的存储异常
+    }
     captchaVisible.value = false
     ElMessage.success('登录成功')
     const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''

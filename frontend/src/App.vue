@@ -1,9 +1,10 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { logout as apiLogout } from '@/api/auth'
 import logoUrl from '@/assets/images/logo.svg'
+import IntroCurtain from '@/components/base/IntroCurtain.vue'
 import StatusTag from '@/components/base/StatusTag.vue'
 import { ROLE } from '@/constants/dictionary'
 import { useUserStore } from '@/stores/user'
@@ -15,6 +16,26 @@ const router = useRouter()
 const user = useUserStore()
 
 const isPrint = computed(() => route.meta.layout === 'print')
+const introVisible = ref(false)
+
+// 登录成功后进入主页面时播放一次开场下拉幕布收起动效
+watch(
+  () => user.isLogin,
+  (loggedIn) => {
+    if (!loggedIn || isPrint.value) return
+    let pending = false
+    try {
+      pending = sessionStorage.getItem('startline_intro_pending') === '1'
+      sessionStorage.removeItem('startline_intro_pending')
+    } catch {
+      pending = false
+    }
+    if (pending) {
+      introVisible.value = true
+    }
+  },
+  { immediate: true }
+)
 
 const studentLinks = [
   { path: '/events', label: '赛事中心' },
@@ -160,6 +181,7 @@ async function handleLogout() {
       <RouterView />
     </main>
   </div>
+  <IntroCurtain v-if="introVisible && !isPrint" @done="introVisible = false" />
 </template>
 
 <style scoped>
