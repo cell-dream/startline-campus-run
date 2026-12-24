@@ -44,3 +44,39 @@ svg {
   display: block;
   max-width: 100%;
 }
+
+/* 统一按钮为橙色（与「重算成绩」warning plain 按钮一致）：默认/主要/朴素按钮一致，danger 等语义色保留 */
+.el-button.el-button:where(
+    :not(.el-button--danger):not(.el-button--success):not(.el-button--warning):not(.el-button--info)
+  ),
+.el-button--primary,
+.el-button--primary.is-plain {
+  --el-button-text-color: var(--sl-color-button-text);
+  --el-button-bg-color: var(--sl-color-button-bg);
+  --el-button-border-color: var(--sl-color-button-border);
+  --el-button-hover-text-color: #ffffff;
+  --el-button-hover-bg-color: var(--sl-color-button-hover);
+  --el-button-hover-border-color: var(--sl-color-button-hover);
+  --el-button-active-text-color: #ffffff;
+  --el-button-active-bg-color: var(--sl-color-button-active);
+  --el-button-active-border-color: var(--sl-color-button-active);
+  --el-button-disabled-text-color: rgba(230, 162, 60, 0.5);
+  --el-button-disabled-bg-color: var(--sl-color-button-bg);
+  --el-button-disabled-border-color: var(--el-color-warning-light-7);
+}
+
+/* 橙色实心操作按钮（如赛事管理「新建赛事」） */
+.el-button.btn-orange {
+  --el-button-text-color: #ffffff;
+  --el-button-bg-color: var(--sl-color-button);
+  --el-button-border-color: var(--sl-color-button);
+  --el-button-hover-text-color: #ffffff;
+  --el-button-hover-bg-color: var(--sl-color-button-hover-light);
+  --el-button-hover-border-color: var(--sl-color-button-hover-light);
+  --el-button-active-text-color: #ffffff;
+  --el-button-active-bg-color: var(--sl-color-button-active);
+  --el-button-active-border-color: var(--sl-color-button-active);
+  --el-button-disabled-text-color: rgba(255, 255, 255, 0.75);
+  --el-button-disabled-bg-color: var(--el-color-warning-light-5);
+  --el-button-disabled-border-color: var(--el-color-warning-light-5);
+}

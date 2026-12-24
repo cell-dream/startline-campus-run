@@ -86,7 +86,7 @@ async function renderChart() {
           type: 'bar',
           data: data.values,
           barMaxWidth: 36,
-          itemStyle: { color: '#1d4ed8', borderRadius: [4, 4, 0, 0] }
+          itemStyle: { color: '#14532d', borderRadius: [4, 4, 0, 0] }
         }
       ]
     },

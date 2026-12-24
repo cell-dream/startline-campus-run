@@ -1,11 +1,17 @@
 :root {
-  --sl-color-primary: #0B2B5B;
-  --sl-color-primary-light: #134E8E;
-  --sl-color-primary-action: #1D4ED8;
-  --sl-color-accent: #3DDCFF;
-  --sl-color-brand-subtext: #BFDBFE;
-  --sl-color-brand-muted: #DBEAFE;
-  --sl-color-brand-soft: #EFF6FF;
+  --sl-color-primary: #14532d;
+  --sl-color-primary-light: #166534;
+  --sl-color-accent: #f59e0b;
+
+  // 按钮主色：橙色（Element Plus warning 色系，与「重算成绩」按钮一致）
+  --sl-color-button: #e6a23c;
+  --sl-color-button-bg: #fdf6ec;
+  --sl-color-button-border: #f3d19e;
+  --sl-color-button-hover: #e6a23c;
+  --sl-color-button-hover-light: #eebe77;
+  --sl-color-button-active: #b88230;
+  --sl-color-button-text: #e6a23c;
+
   --sl-color-success: #16a34a;
   --sl-color-warning: #d97706;
   --sl-color-danger: #dc2626;
@@ -14,15 +20,16 @@
   --sl-color-text-secondary: #475569;
   --sl-color-border: #e2e8f0;
   --sl-color-bg: #ffffff;
-  --sl-color-bg-page: #F5F8FC;
+  --sl-color-bg-page: #f8fafc;
 
-  --el-color-primary: #1d4ed8;
-  --el-color-primary-light-3: #4f7fe5;
-  --el-color-primary-light-5: #82a4ee;
-  --el-color-primary-light-7: #b6c9f6;
-  --el-color-primary-light-8: #d0ddf9;
-  --el-color-primary-light-9: #e8effc;
-  --el-color-primary-dark-2: #1640b0;
+  // Element Plus 主色覆盖为橙色，保证分页激活、聚焦边框、链接等与按钮一致
+  --el-color-primary: #e6a23c;
+  --el-color-primary-light-3: #eebe77;
+  --el-color-primary-light-5: #f3d19e;
+  --el-color-primary-light-7: #f8e3c5;
+  --el-color-primary-light-8: #faecd8;
+  --el-color-primary-light-9: #fdf6ec;
+  --el-color-primary-dark-2: #b88230;
 
   --sl-spacing-xs: 4px;
   --sl-spacing-sm: 8px;

@@ -8,6 +8,7 @@ import { getRoleHome } from '@/router/guards'
 import { useUserStore } from '@/stores/user'
 import { encryptPassword } from '@/utils/passwordCrypto'
 import { normalizeCaptchaImage } from '@/utils/sliderCaptcha'
+import logoUrl from '@/assets/images/logo.svg'
 
 defineOptions({ name: 'LoginView' })
 
@@ -175,7 +176,9 @@ function handleCaptchaClosed() {
   <section class="auth-page">
     <div class="auth-card">
       <div class="auth-brand">
-        <h1 class="auth-brand__title">StartLine</h1>
+        <h1 class="auth-brand__title">
+          <img class="auth-brand__logo" :src="logoUrl" alt="StartLine" />
+        </h1>
         <p class="auth-brand__sub">校园体育综合服务平台</p>
         <ul class="auth-brand__points">
           <li>校园路跑、阳光长跑、体测与运动会在线报名</li>

@@ -172,7 +172,7 @@ onMounted(() => {
           <li>注册后即可登录报名赛事与提交长跑记录</li>
         </ul>
         <p class="auth-brand__demo">
-          已有账号？<RouterLink to="/login" style="color: var(--sl-color-accent)">返回登录</RouterLink>
+          已有账号？<RouterLink to="/login" style="color: #fbbf24">返回登录</RouterLink>
         </p>
       </div>
       <div class="auth-form">

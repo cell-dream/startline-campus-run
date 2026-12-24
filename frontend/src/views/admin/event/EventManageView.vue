@@ -118,7 +118,7 @@ function goGroups(row) {
   <section class="page">
     <div class="page-header">
       <h2 class="page-title">赛事管理</h2>
-      <el-button type="primary" @click="openCreate">新建赛事</el-button>
+      <el-button type="primary" class="btn-orange" @click="openCreate">新建赛事</el-button>
     </div>
     <el-card shadow="never">
       <div class="filter-bar">

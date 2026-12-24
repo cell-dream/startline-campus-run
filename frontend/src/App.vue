@@ -1,8 +1,9 @@
 <script setup>
 import { computed } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { logout as apiLogout } from '@/api/auth'
+import logoUrl from '@/assets/images/logo.svg'
 import StatusTag from '@/components/base/StatusTag.vue'
 import { ROLE } from '@/constants/dictionary'
 import { useUserStore } from '@/stores/user'
@@ -106,7 +107,7 @@ async function handleLogout() {
   <div class="app-shell">
     <header v-if="!isPrint" class="app-header app-nav no-print">
       <div class="app-header__brand">
-        <span class="app-header__logo">StartLine</span>
+        <img class="app-header__logo" :src="logoUrl" alt="StartLine" />
         <span class="app-header__sub">校园体育综合服务平台</span>
       </div>
       <nav v-if="user.isLogin" class="app-header__nav">
@@ -153,7 +154,6 @@ async function handleLogout() {
           <StatusTag type="role" :value="user.role" />
           <el-button size="small" plain @click="handleLogout">退出</el-button>
         </template>
-        <RouterLink v-else class="app-header__link" to="/login">登录</RouterLink>
       </div>
     </header>
     <main class="app-main">
@@ -179,25 +179,24 @@ async function handleLogout() {
   height: var(--sl-header-height);
   padding: 0 20px;
   color: #f8fafc;
-  background: var(--sl-color-primary);
+  background: #14532d;
 }
 
 .app-header__brand {
   display: flex;
-  gap: 8px;
-  align-items: baseline;
+  gap: 10px;
+  align-items: center;
   white-space: nowrap;
 }
 
 .app-header__logo {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  height: 28px;
+  width: auto;
 }
 
 .app-header__sub {
   font-size: 12px;
-  color: var(--sl-color-brand-subtext);
+  color: #bbf7d0;
 }
 
 .app-header__nav {
@@ -205,7 +204,7 @@ async function handleLogout() {
   min-width: 0;
   --el-menu-bg-color: transparent;
   --el-menu-text-color: #e2e8f0;
-  --el-menu-active-color: var(--sl-color-accent);
+  --el-menu-active-color: #fbbf24;
   --el-menu-hover-bg-color: rgba(255, 255, 255, 0.08);
   --el-menu-item-height: 56px;
 }
@@ -223,11 +222,6 @@ async function handleLogout() {
 
 .app-header__name {
   font-size: 13px;
-}
-
-.app-header__link {
-  font-size: 13px;
-  color: var(--sl-color-accent);
 }
 
 .app-main {
