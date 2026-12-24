@@ -8,7 +8,7 @@ import { getRoleHome } from '@/router/guards'
 import { useUserStore } from '@/stores/user'
 import { encryptPassword } from '@/utils/passwordCrypto'
 import { normalizeCaptchaImage } from '@/utils/sliderCaptcha'
-import logoUrl from '@/assets/images/logo.svg'
+import logoUrl from '@/assets/images/login-mark.svg'
 
 defineOptions({ name: 'LoginView' })
 
