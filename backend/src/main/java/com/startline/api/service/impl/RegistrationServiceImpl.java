@@ -1,0 +1,418 @@
+package com.startline.api.service.impl;
+
+import com.startline.api.common.ApiException;
+import com.startline.api.common.Pages;
+import com.startline.api.common.Values;
+import com.startline.api.dao.RegistrationDao;
+import com.startline.api.dao.impl.RegistrationDaoImpl;
+import com.startline.api.service.RegistrationService;
+import com.startline.api.util.DBUtil;
+import com.startline.api.util.DateTimeUtil;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
+
+/**
+ * 报名与审核业务实现：
+ * - 提交报名在事务内完成 名额条件占用 + 写报名记录（名额不足/重复报名回滚）；
+ * - 取消、驳回、复核不通过都只释放一次名额；
+ * - 审核通过后自动做资格复核，不通过自动驳回并释放名额。
+ */
+public class RegistrationServiceImpl implements RegistrationService {
+
+    private static final Pattern PHONE = Pattern.compile("^1[3-9]\\d{9}$");
+    private static final Pattern CLOTHES_SIZE = Pattern.compile("^[A-Za-z0-9]{1,8}$");
+
+    private final RegistrationDao registrationDao = new RegistrationDaoImpl();
+
+    @Override
+    public Map<String, Object> create(long userId, Map<String, Object> body) {
+        Long eventId = positiveLong(body, "eventId", "请选择赛事");
+        Long groupId = positiveLong(body, "groupId", "请选择报名组别");
+        String emergencyName = required(body, "emergencyName", "请输入紧急联系人姓名");
+        if (emergencyName.length() > 32) {
+            throw ApiException.badRequest("紧急联系人姓名不能超过 32 个字符");
+        }
+        String emergencyPhone = required(body, "emergencyPhone", "请输入紧急联系人手机号");
+        if (!PHONE.matcher(emergencyPhone).matches()) {
+            throw ApiException.badRequest("紧急联系人手机号格式不正确");
+        }
+        String clothesSize = required(body, "clothesSize", "请选择服装尺码").toUpperCase();
+        if (!CLOTHES_SIZE.matcher(clothesSize).matches()) {
+            throw ApiException.badRequest("服装尺码不合法");
+        }
+
+        Connection conn = null;
+        try {
+            conn = DBUtil.getConnection();
+            conn.setAutoCommit(false);
+
+            Map<String, Object> event = registrationDao.findEvent(conn, eventId);
+            if (event == null) {
+                throw ApiException.notFound("赛事不存在");
+            }
+            int eventStatus = Values.intVal(event, "status", -1);
+            if (eventStatus != 1) {
+                throw ApiException.business("当前赛事不在报名状态");
+            }
+            Timestamp signStart = DateTimeUtil.timestampOf(event.get("signStart"));
+            Timestamp signEnd = DateTimeUtil.timestampOf(event.get("signEnd"));
+            Timestamp now = new Timestamp(System.currentTimeMillis());
+            if (signStart != null && now.before(signStart)) {
+                throw ApiException.business("报名尚未开始");
+            }
+            if (signEnd != null && now.after(signEnd)) {
+                throw ApiException.business("报名已截止");
+            }
+
+            Map<String, Object> group = registrationDao.findGroup(conn, groupId);
+            if (group == null || Values.longVal(group, "eventId", -1) != eventId) {
+                throw ApiException.notFound("报名组别不存在或不属于该赛事");
+            }
+            if (Values.intVal(group, "status", 0) != 1) {
+                throw ApiException.business("该组别已停用");
+            }
+            Map<String, Object> user = registrationDao.findUser(conn, userId);
+            if (user == null || Values.intVal(user, "status", 0) != 1) {
+                throw ApiException.business("账号不存在或已被禁用");
+            }
+            int gender = Values.intVal(user, "gender", 0);
+            int genderLimit = Values.intVal(group, "genderLimit", 0);
+            if (genderLimit == 1 && gender != 1) {
+                throw ApiException.business("该组别仅限男生报名");
+            }
+            if (genderLimit == 2 && gender != 2) {
+                throw ApiException.business("该组别仅限女生报名");
+            }
+
+            Map<String, Object> existing = registrationDao.findExisting(conn, eventId, userId);
+            if (existing != null && Values.intVal(existing, "status", -1) != 3) {
+                throw ApiException.conflict("您已报名该赛事，请勿重复报名");
+            }
+
+            int reserved = (int) registrationDao.reserveQuota(conn, groupId, eventId, gender);
+            if (reserved == 0) {
+                throw ApiException.business("该组别名额已满");
+            }
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("eventId", eventId);
+            data.put("groupId", groupId);
+            data.put("userId", userId);
+            data.put("emergencyName", emergencyName);
+            data.put("emergencyPhone", emergencyPhone);
+            data.put("clothesSize", clothesSize);
+            long registrationId;
+            if (existing != null) {
+                registrationId = Values.longVal(existing, "id", 0);
+                registrationDao.resubmit(conn, registrationId, data);
+            } else {
+                data.put("bibNo", nextBibNo(conn, eventId));
+                registrationId = registrationDao.insert(conn, data);
+            }
+            Map<String, Object> detail = registrationDao.findDetail(conn, registrationId);
+            conn.commit();
+            return detail;
+        } catch (ApiException e) {
+            rollback(conn);
+            throw e;
+        } catch (SQLException e) {
+            rollback(conn);
+            if (isDuplicateKey(e)) {
+                throw ApiException.conflict("您已报名该赛事或参赛号重复，请刷新后重试");
+            }
+            throw new RuntimeException("提交报名失败", e);
+        } catch (RuntimeException e) {
+            rollback(conn);
+            if (isDuplicateKey(e)) {
+                throw ApiException.conflict("您已报名该赛事或参赛号重复，请刷新后重试");
+            }
+            throw e;
+        } finally {
+            close(conn);
+        }
+    }
+
+    @Override
+    public Map<String, Object> my(long userId, int page, int size, Integer status, String keyword) {
+        if (status != null && (status < 0 || status > 3)) {
+            throw ApiException.badRequest("报名状态不合法");
+        }
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Map<String, Object> result = registrationDao.pageMy(userId, safePage, safeSize, status, keyword);
+        long total = ((Number) result.get("total")).longValue();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> list = (List<Map<String, Object>>) result.get("list");
+        return Pages.of(safePage, safeSize, total, list);
+    }
+
+    @Override
+    public Map<String, Object> cancel(long userId, long registrationId) {
+        if (registrationId <= 0) {
+            throw ApiException.badRequest("报名 ID 不合法");
+        }
+        Connection conn = null;
+        try {
+            conn = DBUtil.getConnection();
+            conn.setAutoCommit(false);
+            Map<String, Object> row = registrationDao.findOwnForUpdate(conn, registrationId, userId);
+            if (row == null) {
+                throw ApiException.notFound("报名记录不存在");
+            }
+            int status = Values.intVal(row, "status", -1);
+            if (status != 0 && status != 1) {
+                throw ApiException.business("当前报名状态不可取消");
+            }
+            int updated = registrationDao.cancel(conn, registrationId);
+            if (updated == 0) {
+                throw ApiException.business("当前报名状态不可取消");
+            }
+            registrationDao.releaseQuota(conn, Values.longVal(row, "groupId", 0));
+            Map<String, Object> detail = registrationDao.findDetail(conn, registrationId);
+            conn.commit();
+            return detail;
+        } catch (ApiException e) {
+            rollback(conn);
+            throw e;
+        } catch (SQLException | RuntimeException e) {
+            rollback(conn);
+            if (e instanceof ApiException apiException) {
+                throw apiException;
+            }
+            throw new RuntimeException("取消报名失败", e);
+        } finally {
+            close(conn);
+        }
+    }
+
+    @Override
+    public Map<String, Object> adminPage(Long eventId, Long groupId, Integer status, String keyword, int page, int size) {
+        if (eventId != null && eventId <= 0) {
+            throw ApiException.badRequest("赛事 ID 不合法");
+        }
+        if (groupId != null && groupId <= 0) {
+            throw ApiException.badRequest("组别 ID 不合法");
+        }
+        if (status != null && (status < 0 || status > 3)) {
+            throw ApiException.badRequest("报名状态不合法");
+        }
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Map<String, Object> result = registrationDao.pageAdmin(eventId, groupId, status, keyword, safePage, safeSize);
+        long total = ((Number) result.get("total")).longValue();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> list = (List<Map<String, Object>>) result.get("list");
+        return Pages.of(safePage, safeSize, total, list);
+    }
+
+    @Override
+    public Map<String, Object> review(long adminId, long registrationId, Boolean pass, String remark) {
+        if (registrationId <= 0) {
+            throw ApiException.badRequest("报名 ID 不合法");
+        }
+        if (pass == null) {
+            throw ApiException.badRequest("请选择审核结果");
+        }
+        String rejectRemark = remark == null ? "" : remark.trim();
+        if (!pass && rejectRemark.isEmpty()) {
+            throw ApiException.badRequest("驳回必须填写原因");
+        }
+        if (rejectRemark.length() > 255) {
+            throw ApiException.badRequest("驳回原因不能超过 255 个字符");
+        }
+
+        Connection conn = null;
+        try {
+            conn = DBUtil.getConnection();
+            conn.setAutoCommit(false);
+            Map<String, Object> row = registrationDao.findRecheckRow(conn, registrationId);
+            if (row == null) {
+                throw ApiException.notFound("报名记录不存在");
+            }
+            int currentStatus = Values.intVal(row, "status", -1);
+            if (currentStatus != 0) {
+                throw ApiException.conflict("该报名已审核，请勿重复操作");
+            }
+            long groupId = Values.longVal(row, "groupId", 0);
+            Map<String, Object> response = new LinkedHashMap<>();
+            if (!pass) {
+                registrationDao.updateReview(conn, registrationId, 2, adminId, rejectRemark, 0, null);
+                registrationDao.releaseQuota(conn, groupId);
+                response.put("registration", registrationDao.findDetail(conn, registrationId));
+                response.put("recheck", null);
+                response.put("passed", false);
+                response.put("reason", rejectRemark);
+            } else {
+                String reason = recheckReason(row);
+                Map<String, Object> recheck = new LinkedHashMap<>();
+                if (reason == null) {
+                    recheck.put("passed", true);
+                    recheck.put("reason", null);
+                    registrationDao.updateReview(conn, registrationId, 1, adminId, null, 1, null);
+                    response.put("passed", true);
+                    response.put("reason", null);
+                } else {
+                    recheck.put("passed", false);
+                    recheck.put("reason", reason);
+                    registrationDao.updateReview(conn, registrationId, 2, adminId, reason, 2, reason);
+                    registrationDao.releaseQuota(conn, groupId);
+                    response.put("passed", false);
+                    response.put("reason", reason);
+                }
+                response.put("recheck", recheck);
+                response.put("registration", registrationDao.findDetail(conn, registrationId));
+            }
+            conn.commit();
+            return response;
+        } catch (ApiException e) {
+            rollback(conn);
+            throw e;
+        } catch (SQLException e) {
+            rollback(conn);
+            throw new RuntimeException("审核报名失败", e);
+        } catch (RuntimeException e) {
+            rollback(conn);
+            throw e;
+        } finally {
+            close(conn);
+        }
+    }
+
+    @Override
+    public Map<String, Object> recheck(long adminId, long eventId) {
+        if (eventId <= 0) {
+            throw ApiException.badRequest("请选择赛事");
+        }
+        Connection conn = null;
+        try {
+            conn = DBUtil.getConnection();
+            conn.setAutoCommit(false);
+            Map<String, Object> event = registrationDao.findEvent(conn, eventId);
+            if (event == null) {
+                throw ApiException.notFound("赛事不存在");
+            }
+            List<Map<String, Object>> rows = registrationDao.listApprovedForRecheck(conn, eventId);
+            int total = rows.size();
+            int failed = 0;
+            for (Map<String, Object> row : rows) {
+                long id = Values.longVal(row, "id", 0);
+                String reason = recheckReason(row);
+                if (reason == null) {
+                    registrationDao.updateReview(conn, id, 1, adminId, null, 1, null);
+                } else {
+                    failed++;
+                    registrationDao.updateReview(conn, id, 2, adminId, reason, 2, reason);
+                    registrationDao.releaseQuota(conn, Values.longVal(row, "groupId", 0));
+                }
+            }
+            conn.commit();
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("total", total);
+            result.put("passed", total - failed);
+            result.put("failed", failed);
+            return result;
+        } catch (ApiException e) {
+            rollback(conn);
+            throw e;
+        } catch (SQLException e) {
+            rollback(conn);
+            throw new RuntimeException("批量资格复核失败", e);
+        } catch (RuntimeException e) {
+            rollback(conn);
+            throw e;
+        } finally {
+            close(conn);
+        }
+    }
+
+    /** 资格复核规则：账号正常、学院/专业有效、性别满足组别限制；返回 null 表示通过。 */
+    private static String recheckReason(Map<String, Object> row) {
+        if (Values.intVal(row, "userStatus", 0) != 1) {
+            return "账号已被禁用";
+        }
+        if (row.get("collegeId") == null || row.get("collegeStatus") == null
+                || Values.intVal(row, "collegeStatus", 0) != 1) {
+            return "所属学院不存在或已停用";
+        }
+        if (row.get("majorId") == null || row.get("majorStatus") == null
+                || Values.intVal(row, "majorStatus", 0) != 1) {
+            return "所属专业不存在或已停用";
+        }
+        int genderLimit = Values.intVal(row, "genderLimit", 0);
+        int gender = Values.intVal(row, "gender", 0);
+        if (genderLimit == 1 && gender != 1) {
+            return "性别不符合组别限制（仅限男生）";
+        }
+        if (genderLimit == 2 && gender != 2) {
+            return "性别不符合组别限制（仅限女生）";
+        }
+        return null;
+    }
+
+    private String nextBibNo(Connection conn, long eventId) {
+        for (int i = 0; i < 10; i++) {
+            String bib = "B" + eventId + String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
+            if (!registrationDao.bibExists(conn, bib)) {
+                return bib;
+            }
+        }
+        throw new IllegalStateException("生成参赛号失败，请重试");
+    }
+
+    private static Long positiveLong(Map<String, Object> body, String key, String message) {
+        Long value = Values.longVal(body, key);
+        if (value == null || value <= 0) {
+            throw ApiException.badRequest(message);
+        }
+        return value;
+    }
+
+    private static String required(Map<String, Object> body, String key, String message) {
+        String value = Values.str(body, key);
+        if (value == null || value.trim().isEmpty()) {
+            throw ApiException.badRequest(message);
+        }
+        return value.trim();
+    }
+
+    private static void rollback(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.rollback();
+            } catch (SQLException ignored) {
+                // 回滚失败交给连接池回收处理
+            }
+        }
+    }
+
+    private static void close(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.setAutoCommit(true);
+                conn.close();
+            } catch (SQLException ignored) {
+                // 连接归还失败不覆盖业务异常
+            }
+        }
+    }
+
+    private static boolean isDuplicateKey(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof SQLException sql) {
+                if ("23000".equals(sql.getSQLState()) || sql.getErrorCode() == 1062) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+}
