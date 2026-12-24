@@ -179,7 +179,7 @@ async function handleLogout() {
   height: var(--sl-header-height);
   padding: 0 20px;
   color: #f8fafc;
-  background: #14532d;
+  background: var(--sl-color-primary);
 }
 
 .app-header__brand {
@@ -197,7 +197,7 @@ async function handleLogout() {
 
 .app-header__sub {
   font-size: 12px;
-  color: #bbf7d0;
+  color: var(--sl-color-brand-subtext);
 }
 
 .app-header__nav {
@@ -205,7 +205,7 @@ async function handleLogout() {
   min-width: 0;
   --el-menu-bg-color: transparent;
   --el-menu-text-color: #e2e8f0;
-  --el-menu-active-color: #fbbf24;
+  --el-menu-active-color: var(--sl-color-accent);
   --el-menu-hover-bg-color: rgba(255, 255, 255, 0.08);
   --el-menu-item-height: 56px;
 }
@@ -227,7 +227,7 @@ async function handleLogout() {
 
 .app-header__link {
   font-size: 13px;
-  color: #fbbf24;
+  color: var(--sl-color-accent);
 }
 
 .app-main {

@@ -1,7 +1,11 @@
 :root {
-  --sl-color-primary: #14532d;
-  --sl-color-primary-light: #166534;
-  --sl-color-accent: #f59e0b;
+  --sl-color-primary: #0B2B5B;
+  --sl-color-primary-light: #134E8E;
+  --sl-color-primary-action: #1D4ED8;
+  --sl-color-accent: #3DDCFF;
+  --sl-color-brand-subtext: #BFDBFE;
+  --sl-color-brand-muted: #DBEAFE;
+  --sl-color-brand-soft: #EFF6FF;
   --sl-color-success: #16a34a;
   --sl-color-warning: #d97706;
   --sl-color-danger: #dc2626;
@@ -10,7 +14,15 @@
   --sl-color-text-secondary: #475569;
   --sl-color-border: #e2e8f0;
   --sl-color-bg: #ffffff;
-  --sl-color-bg-page: #f8fafc;
+  --sl-color-bg-page: #F5F8FC;
+
+  --el-color-primary: #1d4ed8;
+  --el-color-primary-light-3: #4f7fe5;
+  --el-color-primary-light-5: #82a4ee;
+  --el-color-primary-light-7: #b6c9f6;
+  --el-color-primary-light-8: #d0ddf9;
+  --el-color-primary-light-9: #e8effc;
+  --el-color-primary-dark-2: #1640b0;
 
   --sl-spacing-xs: 4px;
   --sl-spacing-sm: 8px;
