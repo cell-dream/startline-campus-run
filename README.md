@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/startline-logo-dark.svg">
+    <img src="docs/assets/startline-logo.svg" alt="StartLine 校园体育综合服务平台" width="430">
+  </picture>
+</p>
+
 # StartLine · 校园体育综合服务平台
 
 Campus Sports Comprehensive Service Platform
