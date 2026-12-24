@@ -1,0 +1,248 @@
+package com.startline.api.service.impl;
+
+import com.startline.api.common.ApiException;
+import com.startline.api.common.Pages;
+import com.startline.api.common.Values;
+import com.startline.api.dao.EventDao;
+import com.startline.api.dao.impl.EventDaoImpl;
+import com.startline.api.service.EventService;
+import com.startline.api.util.DateTimeUtil;
+
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 赛事与组别业务实现：分页、组合查询、增删改查与后端校验。 */
+public class EventServiceImpl implements EventService {
+
+    private final EventDao eventDao = new EventDaoImpl();
+
+    @Override
+    public Map<String, Object> page(int page, int size, String keyword, Integer type, Integer status, boolean publicOnly) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        if (type != null && (type < 1 || type > 4)) {
+            throw ApiException.badRequest("赛事类型不合法");
+        }
+        if (status != null && (status < 0 || status > 3)) {
+            throw ApiException.badRequest("赛事状态不合法");
+        }
+        Map<String, Object> result = eventDao.page(safePage, safeSize, keyword, type, status, publicOnly);
+        long total = ((Number) result.get("total")).longValue();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> list = (List<Map<String, Object>>) result.get("list");
+        return Pages.of(safePage, safeSize, total, list);
+    }
+
+    @Override
+    public Map<String, Object> detail(long id) {
+        if (id <= 0) {
+            throw ApiException.badRequest("赛事 ID 不合法");
+        }
+        Map<String, Object> event = eventDao.findById(id);
+        if (event == null) {
+            throw ApiException.notFound("赛事不存在");
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("event", event);
+        data.put("groups", eventDao.listGroups(id));
+        return data;
+    }
+
+    @Override
+    public Map<String, Object> saveEvent(long operatorId, Map<String, Object> body) {
+        String name = required(body, "name", "请输入赛事名称");
+        if (name.length() > 100) {
+            throw ApiException.badRequest("赛事名称不能超过 100 个字符");
+        }
+        Integer type = Values.intVal(body, "type");
+        if (type == null || type < 1 || type > 4) {
+            throw ApiException.badRequest("请选择正确的赛事类型");
+        }
+        String location = required(body, "location", "请输入比赛地点");
+        if (location.length() > 128) {
+            throw ApiException.badRequest("比赛地点不能超过 128 个字符");
+        }
+        String description = Values.str(body, "description");
+        if (description != null && description.length() > 2000) {
+            throw ApiException.badRequest("赛事说明不能超过 2000 个字符");
+        }
+        String cover = Values.str(body, "cover");
+        if (cover != null && cover.length() > 255) {
+            throw ApiException.badRequest("封面地址不能超过 255 个字符");
+        }
+        Timestamp signStart = DateTimeUtil.parseDateTime(body, "signStart", "报名开始时间", true);
+        Timestamp signEnd = DateTimeUtil.parseDateTime(body, "signEnd", "报名截止时间", true);
+        if (!signStart.before(signEnd)) {
+            throw ApiException.badRequest("报名截止时间必须晚于报名开始时间");
+        }
+        Date eventDate = DateTimeUtil.parseDate(body, "eventDate", "比赛日期", true);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("name", name);
+        data.put("type", type);
+        data.put("description", description);
+        data.put("location", location);
+        data.put("signStart", signStart);
+        data.put("signEnd", signEnd);
+        data.put("eventDate", eventDate);
+        data.put("cover", cover);
+        data.put("createBy", operatorId);
+
+        Long id = Values.longVal(body, "id");
+        if (id == null) {
+            Integer status = Values.intVal(body, "status");
+            if (status == null) {
+                status = 0;
+            }
+            if (status < 0 || status > 3) {
+                throw ApiException.badRequest("赛事状态不合法");
+            }
+            data.put("status", status);
+            id = eventDao.insertEvent(data);
+        } else {
+            if (id <= 0) {
+                throw ApiException.badRequest("赛事 ID 不合法");
+            }
+            if (eventDao.findById(id) == null) {
+                throw ApiException.notFound("赛事不存在");
+            }
+            eventDao.updateEvent(id, data);
+        }
+        return eventDao.findById(id);
+    }
+
+    @Override
+    public Map<String, Object> changeStatus(long id, int status) {
+        if (id <= 0) {
+            throw ApiException.badRequest("赛事 ID 不合法");
+        }
+        if (status < 0 || status > 3) {
+            throw ApiException.badRequest("赛事状态不合法");
+        }
+        if (eventDao.findById(id) == null) {
+            throw ApiException.notFound("赛事不存在");
+        }
+        eventDao.updateEventStatus(id, status);
+        return eventDao.findById(id);
+    }
+
+    @Override
+    public List<Map<String, Object>> groups(long eventId) {
+        if (eventId <= 0) {
+            throw ApiException.badRequest("请选择赛事");
+        }
+        if (eventDao.findById(eventId) == null) {
+            throw ApiException.notFound("赛事不存在");
+        }
+        return eventDao.listGroups(eventId);
+    }
+
+    @Override
+    public Map<String, Object> saveGroup(long eventId, Map<String, Object> body) {
+        if (eventId <= 0) {
+            throw ApiException.badRequest("请选择赛事");
+        }
+        if (eventDao.findById(eventId) == null) {
+            throw ApiException.notFound("赛事不存在");
+        }
+        String name = required(body, "name", "请输入组别名称");
+        if (name.length() > 64) {
+            throw ApiException.badRequest("组别名称不能超过 64 个字符");
+        }
+        Double distanceKm = Values.doubleVal(body, "distanceKm");
+        if (distanceKm == null) {
+            distanceKm = 0.0;
+        }
+        if (distanceKm < 0 || distanceKm > 999.99) {
+            throw ApiException.badRequest("距离必须在 0 ~ 999.99 公里之间");
+        }
+        Integer quota = Values.intVal(body, "quota");
+        if (quota == null || quota < 0 || quota > 100000) {
+            throw ApiException.badRequest("名额必须在 0 ~ 100000 之间");
+        }
+        Double fee = Values.doubleVal(body, "fee");
+        if (fee == null) {
+            fee = 0.0;
+        }
+        if (fee < 0 || fee > 999999.99) {
+            throw ApiException.badRequest("报名费不能为负数");
+        }
+        Integer genderLimit = Values.intVal(body, "genderLimit");
+        if (genderLimit == null) {
+            genderLimit = 0;
+        }
+        if (genderLimit < 0 || genderLimit > 2) {
+            throw ApiException.badRequest("性别限制不合法");
+        }
+        Integer status = Values.intVal(body, "status");
+        if (status == null) {
+            status = 1;
+        }
+        if (status != 0 && status != 1) {
+            throw ApiException.badRequest("组别状态不合法");
+        }
+        Long id = Values.longVal(body, "id");
+        if (id != null) {
+            if (id <= 0) {
+                throw ApiException.badRequest("组别 ID 不合法");
+            }
+            Map<String, Object> existing = eventDao.findGroupById(id);
+            if (existing == null || !eventIdEquals(existing.get("eventId"), eventId)) {
+                throw ApiException.notFound("组别不存在");
+            }
+            long signedCount = ((Number) existing.get("signedCount")).longValue();
+            if (quota < signedCount) {
+                throw ApiException.business("名额不能小于已报名人数 " + signedCount);
+            }
+        }
+        if (eventDao.findGroupByName(eventId, name, id) != null) {
+            throw ApiException.business("该赛事下已存在同名组别");
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("eventId", eventId);
+        data.put("name", name);
+        data.put("distanceKm", distanceKm);
+        data.put("quota", quota);
+        data.put("fee", fee);
+        data.put("genderLimit", genderLimit);
+        data.put("status", status);
+        if (id == null) {
+            id = eventDao.insertGroup(data);
+        } else {
+            eventDao.updateGroup(id, data);
+        }
+        return eventDao.findGroupById(id);
+    }
+
+    @Override
+    public void deleteGroup(long id) {
+        if (id <= 0) {
+            throw ApiException.badRequest("组别 ID 不合法");
+        }
+        if (eventDao.findGroupById(id) == null) {
+            throw ApiException.notFound("组别不存在");
+        }
+        if (eventDao.countRegistrationsByGroup(id) > 0) {
+            throw ApiException.business("该组别已有报名记录，不能删除");
+        }
+        eventDao.deleteGroup(id);
+    }
+
+    private static boolean eventIdEquals(Object value, long eventId) {
+        if (value instanceof Number number) {
+            return number.longValue() == eventId;
+        }
+        return value != null && String.valueOf(value).equals(String.valueOf(eventId));
+    }
+
+    private static String required(Map<String, Object> body, String key, String message) {
+        String value = Values.str(body, key);
+        if (value == null || value.trim().isEmpty()) {
+            throw ApiException.badRequest(message);
+        }
+        return value.trim();
+    }
+}

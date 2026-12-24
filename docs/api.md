@@ -247,9 +247,10 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 
 ## 联调数据与持久化
 
-- 当前后端以 `ApiStore` 统一种子数据提供全部接口；未配置 `backend/src/main/resources/db.properties` 时使用进程内数据，配置并连通 MySQL 后整体快照持久化到 `t_api_state` 表（首次执行时自动建表）。
-- 种子账号：`admin / 123456`（管理员）、`referee / 123456`（裁判）、学生 `20250101`~`20250104 / 123456`（张明、李华、王芳、赵强）。
-- 数据库结构见 `db/startline.sql`（已同步当前业务表与字段）；`db.properties` 由 `db.properties.example` 复制后填写，不要提交真实密码。
+- 后端使用 HikariCP 连接 MySQL 8.0（`backend/src/main/resources/db.properties`），通过 `controller → service → dao` 分层与 `PreparedStatement` 读写 `t_*` 数据表；`db.properties` 不提交 Git，仅提交 `db.properties.example`。
+- 数据库结构见 `db/startline.sql`：包含赛事、组别、报名、检录、成绩、阳光长跑、运动会、体测、内容运营等业务表，每张业务表至少 5 条初始数据，脚本可在 MySQL 8.0 重复执行。
+- 演示账号（密码均为 `123456`）：`admin`（管理员）、`referee`（裁判/检录员）、学生 `20250101`~`20250104`。
+- 已完成联调的模块：认证与权限（W2-01）、赛事/组别与学生管理（W2-02）、在线报名与审核（W2-03）、检录签到与路跑成绩（W2-04）；其余模块接口按本契约继续实现。
 
 ## 约定
 

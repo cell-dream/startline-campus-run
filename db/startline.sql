@@ -1,7 +1,7 @@
 -- StartLine 校园体育综合服务平台 数据库初始化脚本
 -- 数据库：startline_campus_run  字符集：utf8mb4  引擎：InnoDB
--- 说明：表结构与后端 ApiStore 数据模型（camelCase 字段）一一对应，字段采用 snake_case。
--- 后端未配置 db.properties 时使用内存种子数据；配置数据库后以 JSON 快照持久化到 t_api_state。
+-- 说明：表结构与后端 controller/service/dao 分层代码一一对应，字段采用 snake_case。
+-- 后端读取 classpath:db.properties 连接 MySQL 8.0，通过 HikariCP + PreparedStatement 访问真实数据表。
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS startline_campus_run DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE startline_campus_run;
@@ -674,5 +674,93 @@ INSERT INTO t_survey (title, description, questions, status, start_time, end_tim
 INSERT INTO t_survey_answer (survey_id, user_id, answers, submit_time) VALUES
 (1, 3, '{"1":"路跑","2":"希望增加夜间照明"}', '2026-12-05 10:00:00'),
 (1, 4, '{"1":"篮球","2":"多设置补水点"}', '2026-12-05 10:05:00');
+
+-- ================= 第 2 周补充初始数据（保证每表 ≥5 条，脚本可重复执行） =================
+INSERT INTO t_event_group (event_id, name, distance_km, quota, signed_count, fee, gender_limit, status) VALUES
+(2, '田径乙组', 0.00, 80, 0, 0.00, 0, 1),
+(4, '体测测试组', 0.00, 200, 0, 0.00, 0, 1);
+
+INSERT INTO t_registration (event_id, group_id, user_id, bib_no, emergency_name, emergency_phone, clothes_size, status, review_by, review_time, reject_reason, recheck_status, recheck_reason, create_time) VALUES
+(2, 3, 3, '2026005', '张建国', '13900139005', 'L', 1, 1, '2026-12-02 10:00:00', NULL, 1, NULL, '2026-12-02 09:00:00'),
+(2, 3, 4, '2026006', '李国庆', '13900139006', 'M', 1, 1, '2026-12-02 10:05:00', NULL, 1, NULL, '2026-12-02 09:10:00'),
+(2, 3, 5, '2026007', '王海', '13900139007', 'S', 0, NULL, NULL, NULL, 0, NULL, '2026-12-02 09:20:00'),
+(3, 4, 6, '2026008', '赵山', '13900139008', 'XL', 1, 1, '2026-12-06 09:00:00', NULL, 1, NULL, '2026-12-06 08:30:00');
+UPDATE t_event_group SET signed_count = 3 WHERE id = 3;
+UPDATE t_event_group SET signed_count = 1 WHERE id = 4;
+
+INSERT INTO t_checkin (registration_id, event_id, operator_id, checkin_time, status) VALUES
+(2, 1, 2, '2027-01-05 08:12:00', 1),
+(5, 2, 2, '2027-01-06 08:40:00', 1),
+(6, 2, 1, '2027-01-06 08:42:00', 1),
+(8, 3, 2, '2027-01-15 08:00:00', 1);
+
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id) VALUES
+(2, 1, 1900, 1880, 376, 1, 2, 1, 1, 2),
+(5, 2, 1350, 1340, NULL, 1, 1, 1, 1, 2),
+(6, 2, 1400, 1390, NULL, 1, 2, 2, 1, 1),
+(8, 3, 600, 590, 295, 1, 1, 1, 1, 2);
+
+INSERT INTO t_meet_item (event_id, name, type, distance_or_spec, gender_scope, top_n, by_best_score) VALUES
+(2, '女子100米', 0, '100m', '女', 2, 1),
+(2, '女子跳远', 1, '跳远', '女', 2, 1),
+(2, '男子1500米', 0, '1500m', '男', 3, 1);
+
+INSERT INTO t_meet_schedule (event_id, item_id, round_no, heat, lane, place, start_time, status, user_id, result_status, raw_score, converted_score, score_text, `rank`, record_broken, has_result, remark) VALUES
+(2, 3, 0, 1, 1, '田径场', '2027-01-06 09:20:00', 1, 5, 1, 13.50, 13.50, '0''13.50"', 1, 0, 1, '');
+
+INSERT INTO t_meet_advancement (event_id, item_id, user_id, from_heat, `rank`, score, source, real_name, student_no) VALUES
+(2, 1, 5, 1, 3, '0''13.10"', 0, '王芳', '20250103'),
+(2, 1, 6, 1, 4, '0''13.40"', 0, '赵强', '20250104'),
+(2, 2, 5, 1, 1, '5.80米', 0, '王芳', '20250103');
+
+INSERT INTO t_run_task (term, name, start_date, end_date, required_times, min_distance_m, max_distance_m, pace_min_s, pace_max_s, status) VALUES
+('2026-2027-2', '2026-2027 学年第二学期阳光长跑', '2027-02-20', '2027-06-30', 4, 1500, 5000, 180, 600, 1),
+('2025-2026-2', '2025-2026 学年第二学期阳光长跑', '2026-02-20', '2026-06-30', 4, 1500, 5000, 180, 600, 0),
+('2026-2027-1', '冬季耐力提升任务', '2026-12-01', '2027-01-15', 5, 2000, 6000, 200, 600, 1),
+('2027-2028-1', '2027-2028 学年第一学期阳光长跑', '2027-09-01', '2028-01-10', 3, 1000, 5000, 180, 600, 0);
+
+INSERT INTO t_run_route (name, distance_m, status) VALUES
+('图书馆环线', 1500, 1),
+('东门健身步道', 1200, 1),
+('西区操场环线', 1000, 1),
+('教学楼环线', 1800, 0);
+
+INSERT INTO t_run_checkpoint (route_id, seq, name, longitude, latitude, status) VALUES
+(2, 1, '图书馆南门', 116.301000, 39.900500, 1),
+(2, 2, '行政楼', 116.303000, 39.901000, 1),
+(3, 1, '东门', 116.305000, 39.899000, 1),
+(3, 2, '健身步道口', 116.306000, 39.900000, 1),
+(4, 1, '西区操场', 116.297000, 39.898000, 1);
+
+INSERT INTO t_run_record (user_id, task_id, route_id, start_time, end_time, run_date, distance_m, duration_seconds, avg_pace_s, status, reject_reason, remark, anomaly_type, anomaly_detail, checkpoint_seq, checkpoint_ids, audit_by, audit_time, create_time) VALUES
+(3, 2, 2, '2026-12-14 07:00:00', '2026-12-14 07:12:00', '2026-12-14', 1500, 720, 480, 1, NULL, NULL, 0, NULL, '1,2', '1,2', 2, '2026-12-14 08:00:00', '2026-12-14 07:20:00'),
+(4, 2, 3, '2026-12-15 06:40:00', '2026-12-15 06:55:00', '2026-12-15', 1200, 900, 750, 0, NULL, NULL, 0, NULL, '1,2', '1,2', NULL, NULL, '2026-12-15 07:00:00'),
+(6, 3, 4, '2026-12-16 18:30:00', '2026-12-16 18:35:00', '2026-12-16', 1000, 300, 300, 3, NULL, '平均配速异常', 1, '平均配速 300 秒/公里低于允许范围 200 ~ 600 秒/公里', '1', '1', NULL, NULL, '2026-12-16 18:40:00');
+
+INSERT INTO t_run_anomaly (record_id, user_id, anomaly_type, detail, status, run_date, handled_at, handler_id, handle_remark) VALUES
+(4, 3, 2, '打卡点顺序异常：缺卡点 2', 0, '2026-12-14', NULL, NULL, NULL),
+(5, 4, 1, '平均配速 750 秒/公里超出允许范围 180 ~ 600 秒/公里', 0, '2026-12-15', NULL, NULL, NULL),
+(6, 6, 1, '平均配速异常', 0, '2026-12-16', NULL, NULL, NULL),
+(2, 4, 3, '跑步里程 800 米低于任务最低要求 1500 米', 2, '2026-12-12', '2026-12-13 09:00:00', 1, '已核实恢复待审核');
+
+INSERT INTO t_fitness_project (name, unit, weight) VALUES
+('800米', '秒', 0.80),
+('引体向上', '个', 0.30),
+('仰卧起坐', '个/分钟', 0.30);
+
+INSERT INTO t_fitness_record (user_id, project_id, term, raw_value, score, grade, status, recorder_id, test_date, batch_no, create_time) VALUES
+(6, 3, '2026-2027-1', 240.00, 85.0, '良好', 1, 2, '2026-12-08', 'B20261208', '2026-12-08 10:15:00'),
+(3, 2, '2026-2027-1', 260.00, 80.0, '良好', 1, 2, '2026-12-08', 'B20261208', '2026-12-08 10:20:00');
+
+INSERT INTO t_fitness_eligibility (user_id, term, reason, status, reviewer_id, review_remark, reviewed_at) VALUES
+(3, '2025-2026-2', '体测成绩不合格：1000米', 2, 2, '已参加补测并合格', '2026-06-20 10:00:00'),
+(4, '2025-2026-2', '体测成绩不合格：立定跳远', 3, 1, '复核确认不符合补测条件', '2026-06-21 09:00:00'),
+(6, '2026-2027-1', '体测成绩不合格：800米', 1, NULL, NULL, NULL),
+(3, '2026-2027-1', '体测成绩不合格：立定跳远', 0, NULL, NULL, NULL);
+
+INSERT INTO t_survey_answer (survey_id, user_id, answers, submit_time) VALUES
+(1, 5, '{"1":"游泳","2":"增加夜间照明"}', '2026-12-05 10:10:00'),
+(1, 6, '{"1":"篮球","2":"多设置饮水点"}', '2026-12-05 10:15:00'),
+(2, 3, '{"1":"图书馆","2":"希望图书馆设打卡点"}', '2026-12-06 09:00:00');
 
 -- 脚本执行完成
