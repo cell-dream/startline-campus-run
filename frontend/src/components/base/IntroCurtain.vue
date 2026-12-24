@@ -1,12 +1,13 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 defineOptions({ name: 'IntroCurtain' })
 const emit = defineEmits(['done'])
 
 const CURTAIN_KEY = 'startline_intro_pending'
-const MARKS = 'ON YOUR MARKS.'
-const TYPE_STEP = 55
+const MARKS = 'StartLine'
+const START_LEN = 'Start'.length
+const TYPE_STEP = 70
 const TAG_DELAY = 180
 const EXIT_DWELL = 650
 const EXIT_DURATION = 500
@@ -14,6 +15,8 @@ const FONT_FALLBACK = 700
 
 const overlayRef = ref(null)
 const typed = ref('')
+const typedStart = computed(() => typed.value.slice(0, START_LEN))
+const typedLine = computed(() => typed.value.slice(START_LEN))
 const tagVisible = ref(false)
 const cursorVisible = ref(true)
 const exiting = ref(false)
@@ -86,7 +89,7 @@ function begin() {
 }
 
 function handleAnimationEnd(event) {
-  if (event.target === overlayRef.value && exiting.value) {
+  if (exiting.value && event.target?.classList?.contains('intro-curtain__panel')) {
     finish()
   }
 }
@@ -115,9 +118,6 @@ onMounted(() => {
   root.style.overflow = 'hidden'
   if (scrollbarWidth > 0) {
     root.style.paddingRight = `${scrollbarWidth}px`
-    if (overlayRef.value) {
-      overlayRef.value.style.paddingRight = `${scrollbarWidth}px`
-    }
   }
 
   const startOnce = () => {
@@ -127,7 +127,7 @@ onMounted(() => {
   }
   if (document.fonts?.load) {
     Promise.all([
-      document.fonts.load('800 1em "Anton"'),
+      document.fonts.load('800 1em "Segoe UI"'),
       document.fonts.load('700 1em "Noto Sans SC"')
     ])
       .then(startOnce)
@@ -153,14 +153,19 @@ onBeforeUnmount(() => {
     aria-label="开场动画"
     @animationend="handleAnimationEnd"
   >
-    <button class="intro-curtain__skip" type="button" @click="exit">SKIP</button>
-    <div class="intro-curtain__inner">
-      <div class="intro-curtain__marks">
-        <span class="intro-curtain__text">{{ typed }}</span>
-        <span v-if="cursorVisible" class="intro-curtain__cursor" />
-      </div>
-      <div class="intro-curtain__tag" :class="{ 'intro-curtain__tag--show': tagVisible }">
-        挑战，自由起跑。
+    <div class="intro-curtain__panel intro-curtain__panel--a" aria-hidden="true" />
+    <div class="intro-curtain__panel intro-curtain__panel--b" aria-hidden="true" />
+    <div class="intro-curtain__content">
+      <button class="intro-curtain__skip" type="button" @click="exit">SKIP</button>
+      <div class="intro-curtain__inner">
+        <div class="intro-curtain__marks">
+          <span class="intro-curtain__start">{{ typedStart }}</span>
+          <span class="intro-curtain__line">{{ typedLine }}</span>
+          <span v-if="cursorVisible" class="intro-curtain__cursor" />
+        </div>
+        <div class="intro-curtain__tag" :class="{ 'intro-curtain__tag--show': tagVisible }">
+          起跑，就现在。
+        </div>
       </div>
     </div>
   </div>
@@ -171,52 +176,125 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 99999;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
-  padding-top: env(safe-area-inset-top);
-  background: #0e0f12;
-  will-change: transform;
+  background: var(--sl-color-primary, #14532d);
 }
 
 .intro-curtain--exit {
-  animation: intro-curtain-up 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+  background: transparent;
 }
 
-@keyframes intro-curtain-up {
+.intro-curtain__panel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--sl-color-primary, #14532d);
+  will-change: transform;
+}
+
+/* 沿对角线（左下 → 右上）切成左上、右下两块三角幕布 */
+.intro-curtain__panel--a {
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.intro-curtain__panel--b {
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.intro-curtain--exit .intro-curtain__panel--a {
+  animation: intro-curtain-split-a 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.intro-curtain--exit .intro-curtain__panel--b {
+  animation: intro-curtain-split-b 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes intro-curtain-split-a {
   from {
     transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate3d(0, -118%, 0);
+    transform: translate3d(-100%, -100%, 0);
+  }
+}
+
+@keyframes intro-curtain-split-b {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 100%, 0);
+  }
+}
+
+.intro-curtain__content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: env(safe-area-inset-top);
+  pointer-events: none;
+}
+
+.intro-curtain--exit .intro-curtain__content {
+  animation: intro-curtain-content-out 0.22s ease forwards;
+}
+
+@keyframes intro-curtain-content-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
   }
 }
 
 .intro-curtain__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   padding: 0 16px;
   text-align: center;
 }
 
 .intro-curtain__marks {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  font-family: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
-  font-size: clamp(30px, 8.4vw, 96px);
-  font-weight: 800;
+  justify-content: center;
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  font-size: clamp(40px, 10.5vw, 132px);
   line-height: 1;
-  letter-spacing: 0.04em;
-  color: #c2912f;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
+.intro-curtain__start {
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.intro-curtain__line {
+  font-weight: 400;
+  color: #d9f99d;
+}
+
 .intro-curtain__cursor {
-  display: inline-block;
+  position: absolute;
+  top: 50%;
+  left: 100%;
   width: 0.07em;
   height: 0.92em;
   margin-left: 0.05em;
-  background: #c2912f;
+  background: #d9f99d;
+  transform: translateY(-50%);
   animation: intro-curtain-blink 0.5s steps(1) infinite;
 }
 
@@ -227,11 +305,14 @@ onBeforeUnmount(() => {
 }
 
 .intro-curtain__tag {
-  margin-top: clamp(14px, 3.2vw, 30px);
+  width: 100%;
+  padding-left: 0.76em;
+  margin-top: clamp(16px, 3.6vw, 36px);
   font-size: clamp(18px, 5.2vw, 46px);
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #ffffff;
+  text-align: center;
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.6s ease;
@@ -251,6 +332,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.14em;
   color: #ffffff;
   cursor: pointer;
+  pointer-events: auto;
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 4px;
