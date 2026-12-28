@@ -1,5 +1,6 @@
 package com.startline.api.dao;
 
+import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 
@@ -21,6 +22,12 @@ public interface EventDao {
     void updateEvent(long id, Map<String, Object> data);
 
     int updateEventStatus(long id, int status);
+
+    /** 事务内锁定赛事行并读取当前状态。 */
+    Map<String, Object> findForUpdate(Connection conn, long id);
+
+    /** 带原状态条件更新赛事状态，返回影响行数。 */
+    int updateStatus(Connection conn, long id, int expectedStatus, int status);
 
     long insertGroup(Map<String, Object> data);
 

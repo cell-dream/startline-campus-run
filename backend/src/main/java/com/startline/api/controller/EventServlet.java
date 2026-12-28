@@ -44,7 +44,7 @@ public class EventServlet extends BaseApiServlet {
                 if (status == null) {
                     throw ApiException.badRequest("请选择赛事状态");
                 }
-                ok(resp, eventService.changeStatus(id, status));
+                ok(resp, eventService.changeStatus(id, status, uid(req)));
             }
             case "/admin/groups" -> {
                 requireGet(method);

@@ -1,10 +1,13 @@
 package com.startline.api.service.impl;
 
 import com.startline.api.common.ApiException;
+import com.startline.api.common.BizStatus;
 import com.startline.api.common.Pages;
 import com.startline.api.common.Values;
 import com.startline.api.dao.RegistrationDao;
+import com.startline.api.dao.StatusLogDao;
 import com.startline.api.dao.impl.RegistrationDaoImpl;
+import com.startline.api.dao.impl.StatusLogDaoImpl;
 import com.startline.api.service.RegistrationService;
 import com.startline.api.util.DBUtil;
 import com.startline.api.util.DateTimeUtil;
@@ -20,7 +23,8 @@ import java.util.regex.Pattern;
 
 /**
  * 报名与审核业务实现：
- * - 提交报名在事务内完成 名额条件占用 + 写报名记录（名额不足/重复报名回滚）；
+ * - 提交报名在事务内完成 名额条件占用 + 写报名记录 + 状态变更记录（名额不足/重复报名回滚）；
+ * - 所有状态变更统一经 BizStatus 状态机判定，非法跳转直接拦截并给出明确提示；
  * - 取消、驳回、复核不通过都只释放一次名额；
  * - 审核通过后自动做资格复核，不通过自动驳回并释放名额。
  */
@@ -30,6 +34,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private static final Pattern CLOTHES_SIZE = Pattern.compile("^[A-Za-z0-9]{1,8}$");
 
     private final RegistrationDao registrationDao = new RegistrationDaoImpl();
+    private final StatusLogDao statusLogDao = new StatusLogDaoImpl();
 
     @Override
     public Map<String, Object> create(long userId, Map<String, Object> body) {
@@ -109,13 +114,20 @@ public class RegistrationServiceImpl implements RegistrationService {
             data.put("emergencyPhone", emergencyPhone);
             data.put("clothesSize", clothesSize);
             long registrationId;
+            Integer fromStatus;
             if (existing != null) {
                 registrationId = Values.longVal(existing, "id", 0);
+                fromStatus = Values.intVal(existing, "status", -1);
                 registrationDao.resubmit(conn, registrationId, data);
             } else {
                 data.put("bibNo", nextBibNo(conn, eventId));
                 registrationId = registrationDao.insert(conn, data);
+                fromStatus = null;
             }
+            int pending = BizStatus.Registration.PENDING.value();
+            BizStatus.requireTransition(BizStatus.REGISTRATION, fromStatus, pending);
+            statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, fromStatus, pending, userId,
+                    existing != null ? "取消后重新提交报名" : "学生提交报名");
             Map<String, Object> detail = registrationDao.findDetail(conn, registrationId);
             conn.commit();
             return detail;
@@ -136,6 +148,28 @@ public class RegistrationServiceImpl implements RegistrationService {
             throw e;
         } finally {
             close(conn);
+        }
+    }
+
+    @Override
+    public Map<String, Object> detail(long registrationId, long operatorId, int role) {
+        if (registrationId <= 0) {
+            throw ApiException.badRequest("报名 ID 不合法");
+        }
+        Map<String, Object> registration = registrationDao.findDetailById(registrationId);
+        if (registration == null) {
+            throw ApiException.notFound("报名记录不存在");
+        }
+        if (role != 1 && Values.longVal(registration, "userId", -1) != operatorId) {
+            throw ApiException.forbidden("无权查看该报名详情");
+        }
+        try {
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("registration", registration);
+            result.put("logs", statusLogDao.list(BizStatus.REGISTRATION, registrationId));
+            return result;
+        } catch (SQLException e) {
+            throw new RuntimeException("查询报名状态记录失败", e);
         }
     }
 
@@ -167,14 +201,20 @@ public class RegistrationServiceImpl implements RegistrationService {
                 throw ApiException.notFound("报名记录不存在");
             }
             int status = Values.intVal(row, "status", -1);
-            if (status != 0 && status != 1) {
-                throw ApiException.business("当前报名状态不可取消");
+            int cancelled = BizStatus.Registration.CANCELLED.value();
+            BizStatus.requireTransition(BizStatus.REGISTRATION, status, cancelled);
+            if (status == BizStatus.Registration.APPROVED.value()
+                    && (registrationDao.hasCheckin(conn, registrationId)
+                        || registrationDao.hasResult(conn, registrationId))) {
+                throw ApiException.conflict("该报名已检录或已有成绩，不能取消");
             }
             int updated = registrationDao.cancel(conn, registrationId);
             if (updated == 0) {
-                throw ApiException.business("当前报名状态不可取消");
+                throw ApiException.conflict("报名状态已变化，请刷新后重试");
             }
             registrationDao.releaseQuota(conn, Values.longVal(row, "groupId", 0));
+            statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, status, cancelled, userId,
+                    "学生取消报名，释放名额");
             Map<String, Object> detail = registrationDao.findDetail(conn, registrationId);
             conn.commit();
             return detail;
@@ -237,14 +277,20 @@ public class RegistrationServiceImpl implements RegistrationService {
                 throw ApiException.notFound("报名记录不存在");
             }
             int currentStatus = Values.intVal(row, "status", -1);
-            if (currentStatus != 0) {
-                throw ApiException.conflict("该报名已审核，请勿重复操作");
-            }
             long groupId = Values.longVal(row, "groupId", 0);
+            int approved = BizStatus.Registration.APPROVED.value();
+            int rejected = BizStatus.Registration.REJECTED.value();
+            boolean recheckFailed = pass && recheckReason(row) != null;
+            int targetStatus = !pass || recheckFailed ? rejected : approved;
+            BizStatus.requireTransition(BizStatus.REGISTRATION, currentStatus, targetStatus);
+
             Map<String, Object> response = new LinkedHashMap<>();
             if (!pass) {
-                registrationDao.updateReview(conn, registrationId, 2, adminId, rejectRemark, 0, null);
+                requireAffected(registrationDao.updateReview(conn, registrationId, currentStatus, rejected,
+                        adminId, rejectRemark, 0, null), "报名状态已变化，请刷新后重试");
                 registrationDao.releaseQuota(conn, groupId);
+                statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, currentStatus, rejected,
+                        adminId, "审核驳回：" + rejectRemark);
                 response.put("registration", registrationDao.findDetail(conn, registrationId));
                 response.put("recheck", null);
                 response.put("passed", false);
@@ -255,14 +301,22 @@ public class RegistrationServiceImpl implements RegistrationService {
                 if (reason == null) {
                     recheck.put("passed", true);
                     recheck.put("reason", null);
-                    registrationDao.updateReview(conn, registrationId, 1, adminId, null, 1, null);
+                    requireAffected(registrationDao.updateReview(conn, registrationId, currentStatus, approved,
+                            adminId, null, 1, null), "报名状态已变化，请刷新后重试");
+                    statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, currentStatus, approved,
+                            adminId, "审核通过");
+                    statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, approved, approved,
+                            adminId, "资格复核通过");
                     response.put("passed", true);
                     response.put("reason", null);
                 } else {
                     recheck.put("passed", false);
                     recheck.put("reason", reason);
-                    registrationDao.updateReview(conn, registrationId, 2, adminId, reason, 2, reason);
+                    requireAffected(registrationDao.updateReview(conn, registrationId, currentStatus, rejected,
+                            adminId, reason, 2, reason), "报名状态已变化，请刷新后重试");
                     registrationDao.releaseQuota(conn, groupId);
+                    statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, currentStatus, rejected,
+                            adminId, "审核通过但资格复核不通过：" + reason);
                     response.put("passed", false);
                     response.put("reason", reason);
                 }
@@ -303,13 +357,19 @@ public class RegistrationServiceImpl implements RegistrationService {
             int failed = 0;
             for (Map<String, Object> row : rows) {
                 long id = Values.longVal(row, "id", 0);
+                int currentStatus = Values.intVal(row, "status", -1);
                 String reason = recheckReason(row);
                 if (reason == null) {
-                    registrationDao.updateReview(conn, id, 1, adminId, null, 1, null);
+                    requireAffected(registrationDao.updateReview(conn, id, currentStatus, 1, adminId, null, 1, null),
+                            "报名状态已变化，请刷新后重试");
+                    statusLogDao.insert(conn, BizStatus.REGISTRATION, id, currentStatus, 1, adminId, "资格复核通过");
                 } else {
                     failed++;
-                    registrationDao.updateReview(conn, id, 2, adminId, reason, 2, reason);
+                    requireAffected(registrationDao.updateReview(conn, id, currentStatus, 2, adminId, reason, 2, reason),
+                            "报名状态已变化，请刷新后重试");
                     registrationDao.releaseQuota(conn, Values.longVal(row, "groupId", 0));
+                    statusLogDao.insert(conn, BizStatus.REGISTRATION, id, currentStatus, 2, adminId,
+                            "资格复核不通过：" + reason);
                 }
             }
             conn.commit();
@@ -364,6 +424,12 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
         }
         throw new IllegalStateException("生成参赛号失败，请重试");
+    }
+
+    private static void requireAffected(int affected, String message) {
+        if (affected == 0) {
+            throw ApiException.conflict(message);
+        }
     }
 
     private static Long positiveLong(Map<String, Object> body, String key, String message) {

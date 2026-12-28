@@ -1,9 +1,12 @@
 package com.startline.api.service.impl;
 
 import com.startline.api.common.ApiException;
+import com.startline.api.common.BizStatus;
 import com.startline.api.common.Values;
 import com.startline.api.dao.CheckinDao;
+import com.startline.api.dao.StatusLogDao;
 import com.startline.api.dao.impl.CheckinDaoImpl;
+import com.startline.api.dao.impl.StatusLogDaoImpl;
 import com.startline.api.service.CheckinService;
 import com.startline.api.util.DBUtil;
 
@@ -16,6 +19,7 @@ import java.util.Map;
 public class CheckinServiceImpl implements CheckinService {
 
     private final CheckinDao checkinDao = new CheckinDaoImpl();
+    private final StatusLogDao statusLogDao = new StatusLogDaoImpl();
 
     @Override
     public Map<String, Object> checkin(long operatorId, Map<String, Object> body) {
@@ -70,17 +74,18 @@ public class CheckinServiceImpl implements CheckinService {
                 throw ApiException.business("该组别已停用，不能签到");
             }
             int checkinStatus = Values.intVal(row, "checkinStatus", 0);
-            if (checkinStatus == 1) {
-                throw ApiException.business("该选手已签到，请勿重复核销");
-            }
+            int checkedIn = BizStatus.Checkin.CHECKED_IN.value();
+            BizStatus.requireTransition(BizStatus.CHECKIN, checkinStatus, checkedIn);
             Long checkinId = Values.longVal(row, "checkinId");
+            long targetRegistrationId = Values.longVal(row, "registrationId", 0);
             if (checkinId != null && checkinId > 0) {
                 checkinDao.activateCheckin(conn, checkinId, operatorId);
             } else {
-                checkinDao.insertCheckin(conn, Values.longVal(row, "registrationId", 0), rowEventId, operatorId);
+                checkinDao.insertCheckin(conn, targetRegistrationId, rowEventId, operatorId);
             }
-            Map<String, Object> updated = checkinDao.findRegistration(conn, rowEventId, null,
-                    Values.longVal(row, "registrationId", 0));
+            statusLogDao.insert(conn, BizStatus.CHECKIN, targetRegistrationId, checkinStatus, checkedIn, operatorId,
+                    "裁判检录签到核销");
+            Map<String, Object> updated = checkinDao.findRegistration(conn, rowEventId, null, targetRegistrationId);
             conn.commit();
             return updated;
         } catch (ApiException e) {

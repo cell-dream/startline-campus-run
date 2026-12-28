@@ -221,14 +221,44 @@ public class RegistrationDaoImpl implements RegistrationDao {
     }
 
     @Override
-    public void updateReview(Connection conn, long id, int status, long reviewer, String rejectReason,
-                             int recheckStatus, String recheckReason) {
+    public int updateReview(Connection conn, long id, int expectedStatus, int status, long reviewer,
+                            String rejectReason, int recheckStatus, String recheckReason) {
         String sql = "UPDATE t_registration SET status = ?, review_by = ?, review_time = NOW(), reject_reason = ?, "
-                + "recheck_status = ?, recheck_reason = ? WHERE id = ?";
+                + "recheck_status = ?, recheck_reason = ? WHERE id = ? AND status = ?";
         try {
-            Sql.update(conn, sql, status, reviewer, rejectReason, recheckStatus, recheckReason, id);
+            return Sql.update(conn, sql, status, reviewer, rejectReason, recheckStatus, recheckReason,
+                    id, expectedStatus);
         } catch (SQLException e) {
             throw new RuntimeException("更新报名审核结果失败", e);
+        }
+    }
+
+    @Override
+    public boolean hasCheckin(Connection conn, long registrationId) {
+        try {
+            return Sql.count(conn, "SELECT COUNT(*) FROM t_checkin WHERE registration_id = ? AND status = 1",
+                    registrationId) > 0;
+        } catch (SQLException e) {
+            throw new RuntimeException("查询检录状态失败", e);
+        }
+    }
+
+    @Override
+    public boolean hasResult(Connection conn, long registrationId) {
+        try {
+            return Sql.count(conn, "SELECT COUNT(*) FROM t_result WHERE registration_id = ?",
+                    registrationId) > 0;
+        } catch (SQLException e) {
+            throw new RuntimeException("查询成绩记录失败", e);
+        }
+    }
+
+    @Override
+    public Map<String, Object> findDetailById(long id) {
+        try (Connection conn = DBUtil.getConnection()) {
+            return findDetail(conn, id);
+        } catch (SQLException e) {
+            throw new RuntimeException("查询报名详情失败", e);
         }
     }
 

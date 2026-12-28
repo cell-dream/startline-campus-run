@@ -8,6 +8,7 @@ USE startline_campus_run;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- 按依赖逆序删除旧表，保证脚本可重复执行
+DROP TABLE IF EXISTS t_status_log;
 DROP TABLE IF EXISTS t_survey_answer;
 DROP TABLE IF EXISTS t_survey;
 DROP TABLE IF EXISTS t_feedback;
@@ -531,6 +532,22 @@ CREATE TABLE t_survey_answer (
   CONSTRAINT fk_answer_user FOREIGN KEY (user_id) REFERENCES t_user (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='存储学生问卷作答结果';
 
+-- 状态变更记录表：记录报名、赛事、检录、成绩等关键业务每次状态变更的操作人、时间与前后状态
+CREATE TABLE t_status_log (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '状态变更记录ID',
+  biz_type VARCHAR(32) NOT NULL COMMENT '业务类型：REGISTRATION 报名 / EVENT 赛事 / CHECKIN 检录 / RESULT 成绩',
+  biz_id BIGINT NOT NULL COMMENT '业务主键ID',
+  from_status TINYINT NULL DEFAULT NULL COMMENT '变更前状态，新建时为 NULL',
+  to_status TINYINT NOT NULL COMMENT '变更后状态',
+  operator_id BIGINT NULL DEFAULT NULL COMMENT '操作人ID',
+  reason VARCHAR(255) NULL DEFAULT NULL COMMENT '变更原因或说明',
+  operate_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+  PRIMARY KEY (id),
+  KEY idx_status_log_biz (biz_type, biz_id, operate_time),
+  KEY idx_status_log_operator (operator_id),
+  CONSTRAINT fk_status_log_operator FOREIGN KEY (operator_id) REFERENCES t_user (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='记录关键业务状态变更的操作人、时间与前后状态';
+
 -- 联调状态快照表：后端 ApiStore 在数据库可用时自动建表并持久化整体 JSON 状态
 CREATE TABLE t_api_state (
   id INT NOT NULL PRIMARY KEY COMMENT '固定为 1',
@@ -762,5 +779,16 @@ INSERT INTO t_survey_answer (survey_id, user_id, answers, submit_time) VALUES
 (1, 5, '{"1":"游泳","2":"增加夜间照明"}', '2026-12-05 10:10:00'),
 (1, 6, '{"1":"篮球","2":"多设置饮水点"}', '2026-12-05 10:15:00'),
 (2, 3, '{"1":"图书馆","2":"希望图书馆设打卡点"}', '2026-12-06 09:00:00');
+
+-- 状态变更记录初始数据：与 t_registration / t_event 初始状态一致，供演示状态链核对
+INSERT INTO t_status_log (biz_type, biz_id, from_status, to_status, operator_id, reason, operate_time) VALUES
+('REGISTRATION', 1, NULL, 0, 3, '学生提交报名', '2026-12-01 12:00:00'),
+('REGISTRATION', 1, 0, 1, 1, '审核通过且资格复核通过', '2026-12-02 09:00:00'),
+('REGISTRATION', 2, NULL, 0, 4, '学生提交报名', '2026-12-01 12:10:00'),
+('REGISTRATION', 2, 0, 1, 1, '审核通过且资格复核通过', '2026-12-02 09:05:00'),
+('REGISTRATION', 3, NULL, 0, 5, '学生提交报名', '2026-12-03 09:00:00'),
+('REGISTRATION', 4, NULL, 0, 6, '学生提交报名', '2026-12-03 09:30:00'),
+('REGISTRATION', 4, 0, 2, 1, '审核驳回：资格材料不完整', '2026-12-03 10:00:00'),
+('EVENT', 1, 0, 1, 1, '发布赛事', '2026-11-28 10:00:00');
 
 -- 脚本执行完成

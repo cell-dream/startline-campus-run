@@ -5,6 +5,10 @@ export function createRegistration(data) {
   return request.post('/registrations', data)
 }
 
+export function fetchRegistrationDetail(id, admin = false) {
+  return request.get(admin ? `/admin/registrations/${id}` : `/registrations/${id}`)
+}
+
 export function fetchMyRegistrations(params) {
   return request.get('/registrations/my', { params })
 }

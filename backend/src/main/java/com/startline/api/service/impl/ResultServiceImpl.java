@@ -1,9 +1,12 @@
 package com.startline.api.service.impl;
 
 import com.startline.api.common.ApiException;
+import com.startline.api.common.BizStatus;
 import com.startline.api.common.Values;
 import com.startline.api.dao.ResultDao;
+import com.startline.api.dao.StatusLogDao;
 import com.startline.api.dao.impl.ResultDaoImpl;
+import com.startline.api.dao.impl.StatusLogDaoImpl;
 import com.startline.api.service.ResultService;
 import com.startline.api.util.DBUtil;
 
@@ -29,6 +32,7 @@ public class ResultServiceImpl implements ResultService {
     private static final Pattern NUMBER = Pattern.compile("^\\d+(?:\\.\\d+)?$");
 
     private final ResultDao resultDao = new ResultDaoImpl();
+    private final StatusLogDao statusLogDao = new StatusLogDaoImpl();
 
     @Override
     public Map<String, Object> save(long operatorId, Map<String, Object> body) {
@@ -81,6 +85,9 @@ public class ResultServiceImpl implements ResultService {
                     pace = 1;
                 }
             }
+            Map<String, Object> existingResult = resultDao.findByRegistration(conn, registrationId);
+            Integer fromStatus = existingResult == null ? null : Values.intVal(existingResult, "status", -1);
+            BizStatus.requireTransition(BizStatus.RESULT, fromStatus, status);
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("registrationId", registrationId);
             data.put("eventId", eventId);
@@ -93,6 +100,8 @@ public class ResultServiceImpl implements ResultService {
 
             resultDao.clearRanks(conn, eventId);
             recalculateRanks(conn, eventId);
+            statusLogDao.insert(conn, BizStatus.RESULT, registrationId, fromStatus, status, operatorId,
+                    "录入成绩：" + BizStatus.label(BizStatus.RESULT, status));
             Map<String, Object> result = resultDao.findByRegistration(conn, registrationId);
             conn.commit();
             return result;

@@ -1,14 +1,20 @@
 package com.startline.api.service.impl;
 
 import com.startline.api.common.ApiException;
+import com.startline.api.common.BizStatus;
 import com.startline.api.common.Pages;
 import com.startline.api.common.Values;
 import com.startline.api.dao.EventDao;
+import com.startline.api.dao.StatusLogDao;
 import com.startline.api.dao.impl.EventDaoImpl;
+import com.startline.api.dao.impl.StatusLogDaoImpl;
 import com.startline.api.service.EventService;
+import com.startline.api.util.DBUtil;
 import com.startline.api.util.DateTimeUtil;
 
+import java.sql.Connection;
 import java.sql.Date;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +24,7 @@ import java.util.Map;
 public class EventServiceImpl implements EventService {
 
     private final EventDao eventDao = new EventDaoImpl();
+    private final StatusLogDao statusLogDao = new StatusLogDaoImpl();
 
     @Override
     public Map<String, Object> page(int page, int size, String keyword, Integer type, Integer status, boolean publicOnly) {
@@ -115,18 +122,64 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
-    public Map<String, Object> changeStatus(long id, int status) {
+    public Map<String, Object> changeStatus(long id, int status, long operatorId) {
         if (id <= 0) {
             throw ApiException.badRequest("赛事 ID 不合法");
         }
         if (status < 0 || status > 3) {
             throw ApiException.badRequest("赛事状态不合法");
         }
-        if (eventDao.findById(id) == null) {
-            throw ApiException.notFound("赛事不存在");
+        Connection conn = null;
+        try {
+            conn = DBUtil.getConnection();
+            conn.setAutoCommit(false);
+            Map<String, Object> row = eventDao.findForUpdate(conn, id);
+            if (row == null) {
+                throw ApiException.notFound("赛事不存在");
+            }
+            int from = Values.intVal(row, "status", -1);
+            BizStatus.requireTransition(BizStatus.EVENT, from, status);
+            if (eventDao.updateStatus(conn, id, from, status) == 0) {
+                throw ApiException.conflict("赛事状态已变化，请刷新后重试");
+            }
+            statusLogDao.insert(conn, BizStatus.EVENT, id, from, status, operatorId,
+                    "赛事状态由「" + BizStatus.label(BizStatus.EVENT, from) + "」变更为「"
+                            + BizStatus.label(BizStatus.EVENT, status) + "」");
+            conn.commit();
+            return eventDao.findById(id);
+        } catch (ApiException e) {
+            rollback(conn);
+            throw e;
+        } catch (SQLException e) {
+            rollback(conn);
+            throw new RuntimeException("变更赛事状态失败", e);
+        } catch (RuntimeException e) {
+            rollback(conn);
+            throw e;
+        } finally {
+            close(conn);
         }
-        eventDao.updateEventStatus(id, status);
-        return eventDao.findById(id);
+    }
+
+    private static void rollback(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.rollback();
+            } catch (SQLException ignored) {
+                // 回滚失败交给连接池回收处理
+            }
+        }
+    }
+
+    private static void close(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.setAutoCommit(true);
+                conn.close();
+            } catch (SQLException ignored) {
+                // 连接归还失败不覆盖业务异常
+            }
+        }
     }
 
     @Override

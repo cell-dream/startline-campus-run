@@ -19,7 +19,9 @@ import java.util.regex.Pattern;
 public class RegistrationServlet extends BaseApiServlet {
 
     private static final Pattern CANCEL_PATH = Pattern.compile("^/registrations/(\\d+)/cancel$");
+    private static final Pattern DETAIL_PATH = Pattern.compile("^/registrations/(\\d+)$");
     private static final Pattern REVIEW_PATH = Pattern.compile("^/admin/registrations/(\\d+)/review$");
+    private static final Pattern ADMIN_DETAIL_PATH = Pattern.compile("^/admin/registrations/(\\d+)$");
 
     private final RegistrationService registrationService = new RegistrationServiceImpl();
 
@@ -43,6 +45,18 @@ public class RegistrationServlet extends BaseApiServlet {
         if (cancel.matches()) {
             requireMethod(method, "POST");
             ok(resp, registrationService.cancel(uid(req), Long.parseLong(cancel.group(1))));
+            return;
+        }
+        Matcher detail = DETAIL_PATH.matcher(path);
+        if (detail.matches()) {
+            requireMethod(method, "GET");
+            ok(resp, registrationService.detail(Long.parseLong(detail.group(1)), uid(req), role(req)));
+            return;
+        }
+        Matcher adminDetail = ADMIN_DETAIL_PATH.matcher(path);
+        if (adminDetail.matches()) {
+            requireMethod(method, "GET");
+            ok(resp, registrationService.detail(Long.parseLong(adminDetail.group(1)), uid(req), role(req)));
             return;
         }
         if ("/admin/registrations".equals(path)) {

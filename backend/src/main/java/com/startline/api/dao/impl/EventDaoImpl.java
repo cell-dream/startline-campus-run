@@ -151,6 +151,25 @@ public class EventDaoImpl implements EventDao {
     }
 
     @Override
+    public Map<String, Object> findForUpdate(Connection conn, long id) {
+        try {
+            return Sql.one(conn, "SELECT id, status FROM t_event WHERE id = ? FOR UPDATE", id);
+        } catch (SQLException e) {
+            throw new RuntimeException("锁定赛事状态失败", e);
+        }
+    }
+
+    @Override
+    public int updateStatus(Connection conn, long id, int expectedStatus, int status) {
+        try {
+            return Sql.update(conn, "UPDATE t_event SET status = ? WHERE id = ? AND status = ?",
+                    status, id, expectedStatus);
+        } catch (SQLException e) {
+            throw new RuntimeException("更新赛事状态失败", e);
+        }
+    }
+
+    @Override
     public long insertGroup(Map<String, Object> data) {
         String sql = "INSERT INTO t_event_group (event_id, name, distance_km, quota, fee, gender_limit, status) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)";

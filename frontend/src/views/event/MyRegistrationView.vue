@@ -1,10 +1,13 @@
 <script setup>
+import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import ConfirmButton from '@/components/base/ConfirmButton.vue'
 import StatusTag from '@/components/base/StatusTag.vue'
-import { cancelRegistration, fetchMyRegistrations } from '@/api/registration'
+import StatusTimeline from '@/components/business/StatusTimeline.vue'
+import { cancelRegistration, fetchMyRegistrations, fetchRegistrationDetail } from '@/api/registration'
+import { useStatusChain } from '@/composables/useStatusChain'
 import { useTable } from '@/composables/useTable'
 import { REGISTRATION_STATUS } from '@/constants/dictionary'
 import { statusOptions } from '@/constants/statusMeta'
@@ -14,6 +17,9 @@ import { formatDateTime } from '@/utils/format'
 defineOptions({ name: 'MyRegistrationView' })
 
 const statusOptionsList = statusOptions('registrationStatus')
+const detailVisible = ref(false)
+const detail = ref(null)
+const { logs, loading: chainLoading, loadChain } = useStatusChain()
 
 const { loading, list, total, pagination, query, search, reset, load, handlePageChange, handleSizeChange } =
   useTable((params) => fetchMyRegistrations(compactParams(params)), {
@@ -28,6 +34,13 @@ async function handleCancel(row) {
   await cancelRegistration(row.id)
   ElMessage.success('报名已取消')
   await load()
+}
+
+async function openDetail(row) {
+  detail.value = null
+  detailVisible.value = true
+  const [data] = await Promise.all([fetchRegistrationDetail(row.id), loadChain(row.id)])
+  detail.value = data?.registration || null
 }
 </script>
 
@@ -74,8 +87,9 @@ async function handleCancel(row) {
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
         <el-table-column prop="rejectReason" label="驳回原因" min-width="140" />
-        <el-table-column label="操作" width="120" align="center">
+        <el-table-column label="操作" width="190" align="center">
           <template #default="{ row }">
+            <el-button size="small" @click="openDetail(row)">详情</el-button>
             <ConfirmButton
               v-if="canCancel(row)"
               type="danger"
@@ -85,7 +99,7 @@ async function handleCancel(row) {
               confirm-text="确定取消该报名吗？取消后名额将被释放。"
               :action="() => handleCancel(row)"
             />
-            <span v-else class="muted">—</span>
+            <span v-else-if="!canCancel(row)" class="muted">—</span>
           </template>
         </el-table-column>
       </BaseTable>
@@ -99,5 +113,27 @@ async function handleCancel(row) {
         />
       </div>
     </el-card>
+
+    <el-dialog v-model="detailVisible" title="报名详情与状态变更记录" width="680px">
+      <el-descriptions v-if="detail" :column="2" border size="small">
+        <el-descriptions-item label="赛事">{{ detail.eventName }}</el-descriptions-item>
+        <el-descriptions-item label="组别">{{ detail.groupName }}</el-descriptions-item>
+        <el-descriptions-item label="参赛号">{{ detail.bibNo }}</el-descriptions-item>
+        <el-descriptions-item label="当前状态">
+          <StatusTag type="registrationStatus" :value="detail.status" />
+        </el-descriptions-item>
+        <el-descriptions-item label="资格复核">
+          <StatusTag type="recheckStatus" :value="detail.recheckStatus" />
+        </el-descriptions-item>
+        <el-descriptions-item label="报名时间">{{ formatDateTime(detail.createTime) }}</el-descriptions-item>
+        <el-descriptions-item label="审核人">{{ detail.reviewerName || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="审核时间">{{ formatDateTime(detail.reviewTime) }}</el-descriptions-item>
+        <el-descriptions-item label="驳回/复核说明" :span="2">
+          {{ detail.rejectReason || detail.recheckReason || '—' }}
+        </el-descriptions-item>
+      </el-descriptions>
+      <el-divider content-position="left">状态变更时间线</el-divider>
+      <StatusTimeline :logs="logs" :loading="chainLoading" />
+    </el-dialog>
   </section>
 </template>

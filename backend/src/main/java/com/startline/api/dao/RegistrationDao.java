@@ -35,8 +35,18 @@ public interface RegistrationDao {
 
     List<Map<String, Object>> listApprovedForRecheck(Connection conn, long eventId);
 
-    void updateReview(Connection conn, long id, int status, long reviewer, String rejectReason,
-                      int recheckStatus, String recheckReason);
+    /** 带原状态条件更新审核结果，返回影响行数；影响行数为 0 说明状态已被并发改变。 */
+    int updateReview(Connection conn, long id, int expectedStatus, int status, long reviewer,
+                     String rejectReason, int recheckStatus, String recheckReason);
+
+    /** 查询该报名是否已检录签到。 */
+    boolean hasCheckin(Connection conn, long registrationId);
+
+    /** 查询该报名是否已有成绩记录。 */
+    boolean hasResult(Connection conn, long registrationId);
+
+    /** 按主键查询报名详情（不依赖事务连接）。 */
+    Map<String, Object> findDetailById(long id);
 
     Map<String, Object> pageMy(long userId, int page, int size, Integer status, String keyword);
 

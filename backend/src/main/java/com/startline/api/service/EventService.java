@@ -12,7 +12,7 @@ public interface EventService {
 
     Map<String, Object> saveEvent(long operatorId, Map<String, Object> body);
 
-    Map<String, Object> changeStatus(long id, int status);
+    Map<String, Object> changeStatus(long id, int status, long operatorId);
 
     List<Map<String, Object>> groups(long eventId);
 

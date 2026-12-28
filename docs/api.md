@@ -86,6 +86,17 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 - 问卷状态 `survey.status`：`0` 草稿、`1` 进行中、`2` 已结束
 - 反馈状态 `feedback.status`：`0` 待处理、`1` 已回复、`2` 已关闭
 
+### 状态流转规则与状态变更记录（12/28）
+
+后端 `BizStatus` 统一维护状态枚举与合法流转路径，非法跳转一律返回 `2002` 并提示「非法状态跳转：…不能从「X」变更为「Y」」：
+
+- 报名 `REGISTRATION`：新建 → `0` 待审核；`0` → `1` 已通过 / `2` 已驳回 / `3` 已退赛；`1` → `3` 已退赛（已检录或已有成绩时禁止取消）；`3` → `0` 待审核（重新提交）。
+- 赛事 `EVENT`：新建 → `0` 草稿；`0` → `1` 已发布 / `3` 已下架；`1` → `2` 已结束 / `3` 已下架；已结束或已下架不可回退。
+- 检录 `CHECKIN`：新建或 `0` 未签到 → `1` 已签到。
+- 成绩 `RESULT`：新建或 `0` 未完赛 → `1` 完赛 / `2` 弃赛；`1` 与 `2` 之间允许修改后重算排名。
+
+每次关键状态变更与业务数据写入（名额占用/释放、检录、成绩、排名重算）在**同一 JDBC 事务**内完成，并同步写入 `t_status_log`（`biz_type, biz_id, from_status, to_status, operator_id, reason, operate_time`），异常时整体回滚。其中检录与成绩日志的 `biz_id` 使用报名 ID，便于串联同一条状态链。
+
 ## 认证
 
 | 方法 | 路径 | 说明 |
@@ -128,10 +139,13 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 | --- | --- | --- |
 | POST | `/api/registrations` | 提交报名。请求 `{ eventId, groupId, emergencyName, emergencyPhone, clothesSize }`；校验赛事已发布、报名时间窗口、组别启用、性别限制、名额、重复报名（2002）；成功返回报名信息（含 `bibNo`、`registrationId`） |
 | GET | `/api/registrations/my` | 我的报名（分页，支持 `status`），返回报名视图与赛事/组别名称 |
-| POST | `/api/registrations/{id}/cancel` | 取消报名（仅待审核/已通过可取消，释放名额） |
+| POST | `/api/registrations/{id}/cancel` | 取消报名（仅待审核/已通过可取消，已检录或已有成绩禁止取消，释放名额并写状态日志） |
+| GET | `/api/registrations/{id}` | 报名详情＋状态变更时间线，返回 `{ registration, logs }`（仅本人） |
 | GET | `/api/admin/registrations` | 报名审核列表（分页，支持 `eventId, groupId, status, keyword`） |
-| POST | `/api/admin/registrations/{id}/review` | 审核 `{ pass, remark }`；驳回必填 `remark`；通过后返回 `{ registration, recheck: { passed, reason }, passed, reason }` |
+| GET | `/api/admin/registrations/{id}` | 管理员报名详情＋状态变更时间线，返回 `{ registration, logs }` |
+| POST | `/api/admin/registrations/{id}/review` | 审核 `{ pass, remark }`；驳回必填 `remark`；通过后返回 `{ registration, recheck: { passed, reason }, passed, reason }`；非法跳转返回 `2002` |
 | POST | `/api/admin/registrations/recheck` | 按赛事复核已通过报名 `{ eventId }`，返回 `{ total, passed, failed }` |
+| GET | `/api/status-logs?bizType=&bizId=` | 状态变更记录时间线，`bizType` 为 `REGISTRATION / EVENT / CHECKIN / RESULT`，每条含 `fromLabel / toLabel / operatorName / reason / operateTime`；学生仅可查本人记录，裁判可查检录与成绩记录，管理员可查全部 |
 
 ## 检录与成绩
 

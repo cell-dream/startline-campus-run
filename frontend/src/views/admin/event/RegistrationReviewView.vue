@@ -5,12 +5,15 @@ import BasePagination from '@/components/base/BasePagination.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
 import ConfirmButton from '@/components/base/ConfirmButton.vue'
 import StatusTag from '@/components/base/StatusTag.vue'
+import StatusTimeline from '@/components/business/StatusTimeline.vue'
 import { fetchEvents } from '@/api/event'
 import {
   fetchAdminRegistrations,
+  fetchRegistrationDetail,
   recheckRegistrations,
   reviewRegistration
 } from '@/api/registration'
+import { useStatusChain } from '@/composables/useStatusChain'
 import { useTable } from '@/composables/useTable'
 import { REGISTRATION_STATUS } from '@/constants/dictionary'
 import { statusOptions } from '@/constants/statusMeta'
@@ -31,6 +34,9 @@ const rejectVisible = ref(false)
 const rejecting = ref(false)
 const rechecking = ref(false)
 const rejectForm = reactive({ id: null, remark: '' })
+const detailVisible = ref(false)
+const detail = ref(null)
+const { logs, loading: chainLoading, loadChain } = useStatusChain()
 
 async function loadEvents() {
   try {
@@ -74,6 +80,13 @@ async function submitReject() {
   } finally {
     rejecting.value = false
   }
+}
+
+async function openDetail(row) {
+  detail.value = null
+  detailVisible.value = true
+  const [data] = await Promise.all([fetchRegistrationDetail(row.id, true), loadChain(row.id)])
+  detail.value = data?.registration || null
 }
 
 async function handleRecheck() {
@@ -146,8 +159,9 @@ onMounted(loadEvents)
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
         <el-table-column prop="rejectReason" label="驳回原因" min-width="140" />
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
+            <el-button size="small" @click="openDetail(row)">详情</el-button>
             <template v-if="row.status === REGISTRATION_STATUS.PENDING">
               <ConfirmButton
                 type="success"
@@ -189,6 +203,31 @@ onMounted(loadEvents)
         <el-button @click="rejectVisible = false">取消</el-button>
         <el-button type="danger" :loading="rejecting" @click="submitReject">确认驳回</el-button>
       </template>
+    </el-dialog>
+
+    <el-dialog v-model="detailVisible" title="报名详情与状态变更记录" width="680px">
+      <el-descriptions v-if="detail" :column="2" border size="small">
+        <el-descriptions-item label="赛事">{{ detail.eventName }}</el-descriptions-item>
+        <el-descriptions-item label="组别">{{ detail.groupName }}</el-descriptions-item>
+        <el-descriptions-item label="姓名 / 学号">
+          {{ detail.realName }} / {{ detail.studentNo }}
+        </el-descriptions-item>
+        <el-descriptions-item label="参赛号">{{ detail.bibNo }}</el-descriptions-item>
+        <el-descriptions-item label="当前状态">
+          <StatusTag type="registrationStatus" :value="detail.status" />
+        </el-descriptions-item>
+        <el-descriptions-item label="资格复核">
+          <StatusTag type="recheckStatus" :value="detail.recheckStatus" />
+        </el-descriptions-item>
+        <el-descriptions-item label="报名时间">{{ formatDateTime(detail.createTime) }}</el-descriptions-item>
+        <el-descriptions-item label="审核人">{{ detail.reviewerName || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="审核时间">{{ formatDateTime(detail.reviewTime) }}</el-descriptions-item>
+        <el-descriptions-item label="驳回/复核说明" :span="2">
+          {{ detail.rejectReason || detail.recheckReason || '—' }}
+        </el-descriptions-item>
+      </el-descriptions>
+      <el-divider content-position="left">状态变更时间线</el-divider>
+      <StatusTimeline :logs="logs" :loading="chainLoading" />
     </el-dialog>
   </section>
 </template>
