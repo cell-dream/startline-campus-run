@@ -1,0 +1,91 @@
+/* 看板环形图（原看板环形图样式） */
+.status-chart-wrap {
+  position: relative;
+  height: 260px;
+}
+
+.status-chart {
+  width: 100%;
+  height: 100%;
+}
+
+.status-chart__center {
+  position: absolute;
+  top: 50%;
+  left: 36%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.status-chart__center span {
+  font-size: 12px;
+  color: var(--sl-color-text-secondary);
+}
+
+.status-chart__center strong {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--sl-color-text);
+}
+
+/* 登录页验证码弹窗 */
+.login-captcha-dialog .el-dialog__body {
+  padding-top: 12px;
+}
+
+/* 详情描述与弹窗内表单 */
+.dialog-form .el-form-item {
+  margin-bottom: 16px;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.inline-flex {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.mt-10 {
+  margin-top: 10px;
+}
+
+.mb-12 {
+  margin-bottom: 12px;
+}
+
+.w-100 {
+  width: 100%;
+}
+
+.login-register-page .page {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.login-register-page .auth-card {
+  margin: 20px auto;
+}
+
+/* 打印页不显示顶部导航（由 JSP 直接不引入 header 实现） */
+@media print {
+  .sl-toast-container,
+  .el-message {
+    display: none !important;
+  }
+}
