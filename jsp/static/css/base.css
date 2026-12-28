@@ -555,20 +555,25 @@ textarea:disabled {
 }
 
 .quick-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 10px 12px;
   font-size: 13px;
-  text-align: left;
+  line-height: 1.4;
+  color: #1e293b;
+  text-align: center;
   cursor: pointer;
-  color: var(--sl-color-button-text);
-  background: var(--sl-color-button-bg);
-  border: 1px solid var(--sl-color-button-border);
+  background: #ffffff;
+  border: 1px solid var(--sl-color-border);
   border-radius: var(--sl-radius-md);
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 
 .quick-link:hover {
-  color: #ffffff;
-  background: var(--sl-color-button-hover);
-  border-color: var(--sl-color-button-hover);
+  color: #0f172a;
+  background: #f8fafc;
+  border-color: #cbd5e1;
 }
 
 .qr-dialog {
