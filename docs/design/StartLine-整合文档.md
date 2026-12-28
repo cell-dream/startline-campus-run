@@ -1,6 +1,6 @@
 # StartLine · 校园体育综合服务平台 — 项目整合文档
 
-> **文档版本**：V3.1（网页端范围调整版）
+> **文档版本**：V4.0（JSP 技术栈）
 > **整合来源**：第 1 章《项目开发计划书》+ 第 2 章《需求规格说明书》+ 仓库 [cell-dream/startline-campus-run](https://github.com/cell-dream/startline-campus-run) 的 README 与 `docs/api.md` 接口契约 + 本期新增需求（运动会、体测、阳光长跑、平台支撑与部署优化）
 > **适用对象**：项目组全员（后端负责人 / 前端负责人）、指导教师与答辩评委
 > **编制日期**：2026 年 12 月
@@ -44,7 +44,7 @@
 | 维度 | 说明 |
 | --- | --- |
 | 业务形态 | 覆盖赛事报名、检录、成绩、运动会编排、阳光长跑、体测、运营支撑的校园体育平台 |
-| 工程形态 | 前后端分离架构：Servlet 6 + JDBC 后端；Vue 3 网页端（本期唯一客户端） |
+| 工程形态 | 单体 war 架构：Servlet 6 + JDBC 后端；JSP + JSTL + 原生 JS 网页端（`jsp/`，随 war 部署，本期唯一客户端） |
 | 教学定位 | 覆盖用户权限、查询分页、增删改查与事务、文件上传、状态流转、统计导出、会话监听、测试部署 8 项基础能力的 JavaWeb 实训综合项目 |
 | 团队形态 | 两人分工协作，基于 Git 进行版本管理与协同开发 |
 | 交付形态 | 各功能均可现场演示，于 2027 年 1 月完成答辩 |
@@ -66,7 +66,7 @@
 
 ### 1.4 预期成果
 
-- 后端构建为 Docker 镜像（Tomcat 容器），支持微信云流水线自动部署；网页端构建为 dist 产物
+- 后端构建为 Docker 镜像（Tomcat 容器），支持微信云流水线自动部署；网页端为 JSP 页面，随 war 一起部署（无需独立构建）
 - MySQL 8 数据库建表脚本与初始数据可重复执行
 - 12 个功能模块、32 个页面、85 个接口全部可现场演示
 - 具备 README、Git 提交记录（≥4 次）、测试报告、答辩 PPT 与演示视频
@@ -83,7 +83,7 @@
 | 产品类型 | 校园体育综合服务平台：赛事报名与签到 + 运动会管理 + 阳光长跑 + 体测管理 + 运营支撑 |
 | 服务对象 | 湖南科技职业学院在校学生（约 10,000 人）、赛事管理员（2—3 人）、裁判/检录员（5—10 人，兼体测与运动会成绩录入） |
 | 使用场景 | 校运会与运动会赛事、校园路跑与迎新跑、阳光长跑日常锻炼打卡、体质健康测试、院系体育活动运营 |
-| 技术路线 | 后端 JDK 17 + Servlet 6（Jakarta）+ MySQL 8 + Tomcat 11（Docker 容器化部署）；网页端 Vue 3 + Vite + Element Plus，统一走 `/api` 接口；经指导教师同意 |
+| 技术路线 | 后端 JDK 17 + Servlet 6（Jakarta）+ MySQL 8 + Tomcat 11（Docker 容器化部署）；网页端 JSP + JSTL + 原生 JS（与后端在同一个 war 内，统一走 `/api` 接口） |
 | 数据规模 | 在校学生约 10,000 人，支持 Excel 批量导入与分页管理 |
 | 工程规模 | 两人项目，12 个模块 / 45 个功能点 / 32 个页面 / 85 个接口 |
 | 交付周期 | 2026-12-15 至 2027-01-06，答辩于 2027 年 1 月 |
@@ -174,8 +174,8 @@
 
 ### 4.2 权限实现原则
 
-- 认证采用 **JWT 令牌**：登录成功签发 accessToken（2 小时）与 refreshToken（7 天），请求头 `Authorization: Bearer <token>` 携带；JwtFilter 统一校验并解析角色。
-- 角色由后端 Filter 统一拦截，**不能只依赖前端隐藏菜单**；JWT 载荷中的角色与服务端用户表状态双重校验（禁用用户令牌立即失效）。
+- 认证以 **JSP 会话为主**：登录成功后写入 HttpSession（`loginUser`）并返回 `JSESSIONID`（HttpOnly），页面由 `PageFilter`、接口由 `AuthFilter` 按会话校验并解析角色；同时保留 **JWT 令牌** 通道兼容（登录仍签发 accessToken 2 小时 / refreshToken 7 天，请求头 `Authorization: Bearer <token>` 携带）。
+- 角色由后端 Filter 统一拦截，**不能只依赖前端隐藏菜单**；会话 / JWT 载荷中的角色与服务端用户表状态双重校验（禁用用户立即失效）。
 - 所有查询 / 修改必须带当前用户条件（学生只能查 / 取消自己的报名、跑步记录与体测成绩）。
 - 未携带或携带无效令牌访问受保护接口返回 401，角色不符返回 403。
 
@@ -321,13 +321,13 @@
 
 ### 6.11 M11 端侧适配
 
-**需求描述：** 本期交付范围为网页端（浏览器访问的 Vue 3 单页应用），覆盖学生、裁判/录入员与管理员的全部功能场景，并提供成绩公示与获奖名单的打印样式页。移动端（UniApp / 小程序）接入为后续扩展方向：本期接口保持无状态 JWT 与统一响应格式，天然可供移动端复用，网页端不包含移动端专属功能。
+**需求描述：** 本期交付范围为网页端（浏览器访问的 JSP 页面：JSP + JSTL 服务端渲染 + 原生 JS AJAX），覆盖学生、裁判/录入员与管理员的全部功能场景，并提供成绩公示与获奖名单的打印样式页。移动端（UniApp / 小程序）接入为后续扩展方向：本期接口保持统一响应格式与 JWT 兼容，天然可供移动端复用，网页端不包含移动端专属功能。
 
 - 相关页面：P-26 / P-32（公示与打印）、P-31（体测二维码）；接口见第 10 章。
 
 ### 6.12 M12 部署
 
-**需求描述：** 后端以 Tomcat 基础镜像打包为 Docker 镜像，配置文件通过环境变量注入；提供流水线配置（构建 → 测试 → 打镜像 → 推送 → 微信云托管部署），支持提交后自动部署；前端 dist 可挂载至后端容器静态目录或独立部署。
+**需求描述：** 后端以 Tomcat 基础镜像打包为 Docker 镜像，配置文件通过环境变量注入；提供流水线配置（构建 → 测试 → 打镜像 → 推送 → 微信云托管部署），支持提交后自动部署；JSP 页面与静态资源随 war 一起部署。
 
 - 详见后端文档第 12 节；验收见第 16 章 M5。
 
@@ -458,12 +458,12 @@
 
 ## 10. 前后端接口约定
 
-**本章为前后端分离开发的接口契约；契约确定后，网页端与后端依据契约并行开发。** 详细字段与最新变更以仓库 `docs/api.md` 为准。
+**本章为前后端接口契约（JSP 页面与 JSON 接口在同一 war 内）；契约确定后，网页端与后端依据契约并行开发。** 详细字段与最新变更以仓库 `docs/api.md` 为准。
 
 ### 10.1 通用规范
 
-- **Base URL**：`/api`；后端 context path 为 `/api`，网页端 Vite 代理 `/api` → `http://localhost:8080`。
-- **认证**：请求头 `Authorization: Bearer <accessToken>`；公开接口无需携带。
+- **Base URL**：`/api`；后端 context path 为 `/api`，JSP 页面与 JSON 接口在同一 war 内，页面静态资源与接口统一使用 `${pageContext.request.contextPath}`（JS 中 `SL.ctx()`）前缀。
+- **认证**：JSP 页面使用 HttpSession 登录态（`JSESSIONID` Cookie，HttpOnly）；JSON 接口同时接受会话与请求头 `Authorization: Bearer <accessToken>`（JWT 兼容通道）。未认证返回 HTTP 401 + `code = 1002`，权限不足返回 HTTP 403 + `code = 1003`。
 - **统一响应**：
 
 ```json
@@ -660,10 +660,9 @@ startline-campus-run/
 │  ├─ pom.xml
 │  ├─ Dockerfile
 │  └─ src/main/              # auth / controller / service / dao / entity / cache / util / listener
-├─ frontend/                 # Vue 3 网页端
-│  ├─ package.json
-│  ├─ vite.config.js
-│  └─ src/                   # api / router / stores / views / components / composables / utils / styles
+├─ jsp/                      # JSP 网页端（随 war 打包）
+│  ├─ WEB-INF/views/         # 32 个 .jsp 页面 + common/*.jspf 公共片段
+│  └─ static/                # css / js（api.js common.js pages/*.js vendor/echarts）/ img
 ├─ docs/
 │  ├─ api.md                 # 前后端接口契约（唯一事实源）
 │  └─ deploy/                # Dockerfile、流水线配置说明
@@ -718,7 +717,7 @@ startline-campus-run/
 | 2 | 数据库设计与建表脚本（含新模块） | 后端负责人 | 12/16 | 12/16 | db.sql、ER 图、第 3.2 节 |
 | 3 | 界面原型与页面清单（32 页） | 前端负责人 | 12/17 | 12/17 | 原型 PDF、页面清单 |
 | 4 | 后端工程框架、JWT 认证与登录接口 | 后端负责人 | 12/17 | 12/17 | 可运行 backend、认证接口 |
-| 5 | 前端工程框架与登录页 | 前端负责人 | 12/17 | 12/17 | 可运行 frontend、登录页 |
+| 5 | 前端页面框架与登录页 | 前端负责人 | 12/17 | 12/17 | 可运行前端页面、登录页 |
 | 6 | 学生信息管理、批量导入与组织机构 | 后端负责人 | 12/19 | 12/22 | 学生/学院/专业接口与导入服务 |
 | 7 | 赛事中心、报名与审核复核 | 后端负责人、前端负责人 | 12/19 | 12/25 | 报名全链路接口与页面 |
 | 8 | 检录、路跑成绩与排名 | 后端负责人、前端负责人 | 12/26 | 12/27 | 检录成绩接口与页面 |
@@ -759,7 +758,7 @@ startline-campus-run/
 | 3 | IntelliJ IDEA 2026.2 | 后端开发、Maven、Tomcat | 全程 | 本机已安装 |
 | 4 | Tomcat 11.0.26 | 本机调试与容器化基础镜像 | 全程 | 本机已安装 |
 | 5 | MySQL 8.0.45 | 建库、建表、测试数据（万人规模样本） | 全程 | 本机已安装 |
-| 6 | Node.js 24.21 + npm 11.19 | Web 前端依赖安装与构建 | 全程 | 本机已安装 |
+| 6 | JSTL 3.0（jakarta.tags.core） | JSP 页面标签库（Maven 依赖） | 全程 | Maven 中央仓库 |
 | 7 | 浏览器（Chrome / Edge 最新版） | 网页端开发调试、打印预览与验收演示 | 全程 | 免费 |
 | 8 | Maven 依赖 | jjwt（JWT）、Apache POI（Excel）、ZXing（二维码）、HikariCP（连接池）、Caffeine（缓存）、Jackson（JSON） | 全程 | Maven 中央仓库 |
 | 9 | Docker Desktop | 镜像构建与本地容器验证 | M5 起 | 官方免费工具 |
@@ -822,7 +821,7 @@ startline-campus-run/
 ### M5 验收清单（部署优化与答辩）
 
 - [ ] Docker 镜像构建成功；流水线提交代码自动部署至微信云托管并健康检查通过
-- [ ] 网页端 `npm run build` 构建成功；排名 / 长跑 / 体测二维码页面可用
+- [ ] `cd backend && mvn clean package` 成功、war 内含 32 个 JSP 与静态资源；排名 / 长跑 / 体测二维码页面可用
 - [ ] 默认账号可登录管理员 / 裁判用于答辩；演示视频 3—5 分钟覆盖主流程
 - [ ] Git 提交记录 ≥ 4 次，提交信息写明模块
 
@@ -848,8 +847,8 @@ startline-campus-run/
 
 - 两人 clone 同一仓库：`cell-dream/startline-campus-run`；每天开始先 `git pull`，写完 `git add` → `git commit` → `git push`
 - 提交信息写明模块，例如 `feat: 报名-名额校验`、`feat: meet-时间编排`
-- **按模块分工，避免两人同时修改同一文件**（backend / frontend 目录天然隔离）
-- `db.properties`、`node_modules/`、`dist/`、`target/` 不进 Git
+- **按模块分工，避免两人同时修改同一文件**（backend / jsp 目录天然隔离）
+- `db.properties`、`target/` 不进 Git
 - 接口变更必须同步更新 `docs/api.md`，并在项目组内及时知会
 
 ---

@@ -1,6 +1,6 @@
 # StartLine · 校园体育综合服务平台 — 后端开发文档
 
-> **文档版本**：V3.1（网页端范围调整版）
+> **文档版本**：V4.0（JSP 技术栈）
 > **上游依据**：《StartLine-整合文档》第 5/6/8/10 章（功能清单、模块需求说明、业务规则 R1—R21、接口契约）
 > **适用对象**：后端负责人；前端对接人：前端负责人（网页端）
 > **仓库**：[cell-dream/startline-campus-run](https://github.com/cell-dream/startline-campus-run) `backend/` 目录；接口契约 `docs/api.md`
@@ -9,14 +9,14 @@
 
 ## 1. 后端定位与职责边界
 
-**后端是基于 Servlet 6 + JDBC 的分层 JavaWeb 应用，context path 为 `/api`，承担业务规则的最终裁决；网页端（本期唯一客户端）通过无状态 JWT 接口访问，接口设计保持客户端无关。**
+**后端是基于 Servlet 6 + JDBC 的分层 JavaWeb 应用，context path 为 `/api`，承担业务规则的最终裁决；网页端为本 war 内的 JSP 页面（JSP + JSTL 服务端渲染），以 HttpSession 为登录态，JSON 接口同时兼容无状态 JWT（Bearer），接口设计保持客户端无关。**
 
 | 后端职责 | 边界（不在本层处理） |
 | --- | --- |
 | 校验全部输入（时间窗、名额、约束、角色、数据归属） | 信任客户端传入的状态（前端校验不作为安全依据） |
-| 事务与并发正确性（名额不超卖、审核幂等、状态机合法、导入分批一致） | 页面渲染（无 JSP，前端为独立应用） |
+| 事务与并发正确性（名额不超卖、审核幂等、状态机合法、导入分批一致） | JSP 页面模板与静态资源（`jsp/`，随 war 打包）、打印排版样式 |
 | 统一响应 `{code, msg, data}`、统一异常、401/403 | 在线支付、短信通知（预留字段，均为后续扩展方向） |
-| JWT 签发校验、角色拦截、越权防护 | 令牌的客户端存储与展示 |
+| 会话 / JWT 双通道鉴权、角色拦截（`AuthFilter` + `PageFilter`）、越权防护 | 令牌的客户端存储与展示 |
 | Excel 流式解析、评分标准计算、赛程编排、单位换算、二维码生成与缓存 | 打印排版（前端打印样式） |
 | 成绩查询缓存（空间 / 时间局部性）与写后失效 | 浏览器本地缓存（网页端自行管理） |
 
@@ -28,6 +28,7 @@
 | --- | --- | --- |
 | JDK | 17.0.21 | 编译与运行 |
 | Servlet | 6.0（Jakarta EE） | `jakarta.servlet.*` 包名 |
+| JSP / JSTL | Jakarta Pages（Tomcat 11 内置）+ JSTL 3.0（`jakarta.tags.core`） | `jsp/WEB-INF/views` 页面模板与 `jsp/static` 静态资源，由 pom 的 `webResources` 打进 war |
 | Tomcat | 11.0.26 | 本机调试 + Docker 基础镜像（tomcat:11-jdk17） |
 | MySQL | 8.0.45 | utf8mb4、InnoDB |
 | Maven | 3.x | 打包 `target/api.war` |
@@ -106,6 +107,8 @@ backend/
    └─ webapp/
       └─ WEB-INF/web.xml
 ```
+
+> 仓库根目录 `jsp/`（32 个 JSP 视图 + `common/*.jspf` + `static/`）由 `backend/pom.xml` 的 maven-war-plugin `webResources` 打进 war；页面路由表在 `common/PageRoutes.java`（32 条），`PageFilter` 按会话校验并 forward 到 `/WEB-INF/views/**/*.jsp`。
 
 ### 3.2 分层与命名规范
 
@@ -218,7 +221,9 @@ sys_user 1─n sys_notice(发布) / sys_survey_answer / meet_feedback / sys_logi
 | 语义 | 缺失 / 无效 / 过期 / 黑名单 → 401；角色不符 → 403 |
 | 滑块验证码 | 登录前获取（captchaKey + 背景图/拼图块 + 逻辑尺寸），5 分钟有效、一次性校验，允许 ±5 逻辑像素误差 |
 
-> Session 仅保留在线人数统计与登录日志用途（Listener），**业务认证一律走 JWT**；服务端无会话状态，便于容器水平扩展与后续客户端接入。
+> **JSP 页面登录**：`POST /auth/login` 成功后同时写入 `HttpSession`（`loginUser`，含 `id / username / realName / role`）并返回 `Set-Cookie: JSESSIONID; Path=/api; HttpOnly`；页面请求由 `PageFilter` 按会话校验并 forward 到 `/WEB-INF/views/**/*.jsp`（未登录 302 `/login?redirect=…`，角色不符 302 角色首页）；JSON 接口由 `AuthFilter` 同时接受 HttpSession 与 `Authorization: Bearer` 两种通道，每个请求都回查数据库 `status / role`；`POST /auth/logout` 同时使会话失效。
+
+> Session 用于 JSP 页面登录态（`loginUser`）与在线人数统计；JWT 通道保留给非浏览器客户端（登录、刷新、注销黑名单均可用），两条通道共用同一套角色与用户状态校验。JSP 会话随 Tomcat 实例保存，多实例部署需会话粘滞。
 
 ## 7. 业务规则实现要点（R1—R21）
 
@@ -293,8 +298,8 @@ UPDATE race_registration SET status = ?, reviewer_id = ?, reviewed_at = NOW(), r
 | --- | --- |
 | 密码存储 | 随机 salt + `SHA-256(salt + 明文)`，不存明文 |
 | SQL 注入 | 全部 PreparedStatement，零字符串拼接 |
-| 认证 | JWT（见第 6 节）：短有效期 + 黑名单 + 状态双校验 |
-| 授权 | RoleFilter 按路径前缀：`/api/admin/**` → role=1；`/api/referee/**`、`/api/admin/fitness/records` → role=1 或 2；`/api/registrations`、`/api/run`、`/api/fitness/my|qr` → role=0；公开接口白名单放行 |
+| 认证 | JSP 页面走 HttpSession（`loginUser`，HttpOnly Cookie）；JSON 接口兼容 JWT（见第 6 节）：短有效期 + 黑名单 + 状态双校验 |
+| 授权 | `AuthFilter`（接口）/ `PageFilter`（页面）按路径与角色拦截：`/api/admin/**` → role=1；`/api/referee/**`、`/api/admin/fitness/records` → role=1 或 2；`/api/registrations`、`/api/run`、`/api/fitness/my|qr` → role=0；公开接口白名单放行 |
 | 越权 | "我的"类查询 SQL 强制带 `user_id = 当前用户`；管理员代操作接口显式放行 |
 | 上传 | 头像 / 封面 jpg/jpeg/png ≤ 2MB；导入 .xlsx ≤ 5MB；UUID 重命名，目录 `uploads/{avatar|cover|qr|import}` |
 | 验证码 | 5 分钟有效、一次性；登录失败提示不区分用户名 / 密码错误 |
@@ -360,7 +365,7 @@ push main → 1) mvn test（单测）
 ```
 
 - 部署后必测：`/api/health`、登录、一个报名流程、二维码生成。
-- 网页端 dist 可挂载至后端容器静态目录或独立部署；README 记录部署步骤与默认账号。
+- JSP 页面与静态资源随 war 一起打包部署（无需独立前端构建）；README 记录部署步骤与默认账号。
 
 ## 13. 后端验收清单
 
@@ -370,7 +375,7 @@ push main → 1) mvn test（单测）
 - [ ] `db.sql` 可重复执行；实体字段与接口小驼峰一一对应
 
 **B. 认证与安全**
-- [ ] JWT 签发 / 刷新 / 注销黑名单 / 改密失效链路完整；禁用账号令牌立即失效
+- [ ] 会话登录（HttpSession / JSESSIONID）与 JWT 签发 / 刷新 / 注销黑名单 / 改密失效链路完整；禁用账号立即失效
 - [ ] 学生越权访问 admin / referee 接口 403；查他人数据为空
 - [ ] 全部 PreparedStatement；密码加盐哈希；上传白名单与大小限制生效
 

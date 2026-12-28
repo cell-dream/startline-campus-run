@@ -9,36 +9,25 @@
 
 Campus Sports Comprehensive Service Platform
 
-校园路跑、阳光长跑、体测、运动会等体育活动的报名、签到、成绩与统计平台。JavaWeb 实训项目，采用前后端分离架构。
-
-> 说明：课程文档原技术栈为 JSP/JSTL，经指导教师同意，前端改为 Vue 3 前后端分离。后端仍保留 JSTL 3.0 依赖以符合任务清单要求。
-
-
+校园路跑、阳光长跑、体测、运动会等体育活动的报名、签到、成绩与统计平台。JavaWeb 实训项目，技术栈为 JSP + JSTL + 原生 JS 网页端与 Servlet 6 + JDBC 后端，页面与接口打包在同一个 war 内由 Tomcat 直接渲染。
 
 ## 项目结构
 
 ```text
 startline-campus-run/
 ├─ backend/                  # Java 后端（Servlet 6 + JDBC + HikariCP）
-│  ├─ pom.xml
+│  ├─ pom.xml                # maven-war-plugin 通过 webResources 把 ../jsp 一并打进 war
 │  └─ src/main/
 │     ├─ java/com/startline/api/
-│     │  ├─ controller/      # Servlet 接口（认证、赛事、报名、检录、成绩、长跑、体测、内容、统计等）
-│     │  ├─ common/          # 统一响应/异常、分页基类、参数解析、Excel 与上传工具
-│     │  ├─ security/        # JWT 签发校验、AuthFilter 统一鉴权
-│     │  ├─ store/           # ApiStore 联调数据仓库（可选持久化到 t_api_state）
-│     │  ├─ util/            # DBUtil（HikariCP）、JsonUtil
-│     │  └─ listener/        # AppContextListener、OnlineUserListener
+│     │  ├─ controller/      # Servlet 接口（认证、赛事、报名、检录、成绩、统计、学生、组织、状态日志等）
+│     │  ├─ filter/          # AuthFilter（Session/JWT 鉴权与角色拦截）、PageFilter（页面路由与 JSP 转发）
+│     │  ├─ common/          # 统一响应/异常、PageRoutes（32 条页面路由表）
+│     │  ├─ service/ dao/ entity/ util/ listener/
 │     ├─ resources/          # db.properties.example（本地复制为 db.properties）
-│     └─ webapp/             # login.html 验收页、WEB-INF/web.xml
-├─ frontend/                 # Vue 3 前端（32 个页面路由）
-│  ├─ src/
-│  │  ├─ api/                # axios 实例与 12 个业务域接口模块
-│  │  ├─ components/         # 基础组件 5 个 + 业务组件 7 个
-│  │  ├─ views/              # 32 个页面视图
-│  │  ├─ router/ stores/ constants/ composables/ utils/ styles/
-│  ├─ tests/                 # Vitest 单元测试
-│  └─ Dockerfile  nginx/     # 容器化与 Nginx 配置
+│     └─ webapp/             # WEB-INF/web.xml、login.html（后端验收静态页）
+├─ jsp/                      # JSP 前端（随 war 打包）
+│  ├─ WEB-INF/views/         # 32 个 .jsp 页面 + common/*.jspf 公共片段
+│  └─ static/                # css / js / js/pages / js/vendor（ECharts）/ img
 ├─ db/
 │  └─ startline.sql          # 建库脚本（startline_campus_run，25 张表 + 初始数据）
 ├─ docs/
@@ -46,7 +35,6 @@ startline-campus-run/
 │  ├─ design/                # 整合文档、前端文档、后端文档、用例图（drawio）
 │  ├─ prototype/             # 界面原型 PDF / HTML（页面清单 14 项 + 原型图 5 幅）
 │  └─ reports/               # 环境版本核对表、每日实训日报
-├─ .github/workflows/        # 前端 CI（lint / test / build / 镜像构建）
 ├─ README.md
 └─ LICENSE
 ```
@@ -57,7 +45,7 @@ startline-campus-run/
 | --- | --- |
 | 账号与权限 | 注册、登录（滑块验证码）、个人资料、学院专业、学生管理与批量导入 |
 | 赛事中心 | 赛事列表与筛选分页、详情与组别名额展示 |
-| 在线报名 | 报名提交与约束校验、我的报名、审核与审核后复核 |
+| 在线报名 | 报名提交与校验、我的报名、审核与审核后复核 |
 | 检录与成绩 | 检录签到、路跑/运动会/体测成绩录入、成绩查询与榜单导出 |
 | 运动会管理 | 比赛项目、赛程编排、秩序册、单位换算、晋级名单、公示与打印、反馈 |
 | 阳光长跑 | 任务配置、路线与打卡点、记录提交与审核、异常检测 |
@@ -71,17 +59,19 @@ startline-campus-run/
 
 - JDK 17
 - Servlet 6（Jakarta）
-- JSTL 3.0（保留依赖）
+- JSP + JSTL 3.0（`jakarta.tags.core`）+ EL
 - MySQL 8 + mysql-connector-j 8.0.33
 - HikariCP 5.1.0
 - Maven
-- Tomcat 10.1+ / 11（Context Path：`/api`）
+- Tomcat 11（Context Path：`/api`）
 
 **前端**
 
-- Vue 3 + Vite 6 + Vue Router 4 + Pinia
-- Axios + Element Plus + ECharts 5 + SCSS
-- Vitest + ESLint + Prettier
+- JSP + JSTL + EL：服务端渲染页面骨架、按角色输出菜单、登录用户信息
+- 原生 JavaScript（`jsp/static/js`，无框架）：`fetch` 调用后端 JSON 接口（自动携带 Session Cookie）
+- ECharts 5（本地 `jsp/static/js/vendor/echarts.min.js`，不使用 CDN）
+- 手写 CSS（`jsp/static/css`，颜色 / 字号 / 间距等由 `theme.css` 的 CSS 变量统一）
+- 登录态：`HttpSession`（`loginUser`）+ `JSESSIONID`（HttpOnly）
 
 ## 本地运行
 
@@ -95,7 +85,7 @@ mysql -uroot -p --default-character-set=utf8mb4 < db/startline.sql
 
 然后复制 `backend/src/main/resources/db.properties.example` 为 `backend/src/main/resources/db.properties`，填写本机 MySQL 账号密码（该文件已被 `.gitignore` 忽略，不要提交）。
 
-### 2. 后端
+### 2. 后端（含 JSP 前端）
 
 用 IDEA 打开 `backend` 目录，等待 Maven 导入，然后：
 
@@ -107,8 +97,8 @@ mvn clean package
 把 `target/api.war` 放进本机 Tomcat 的 `webapps`，启动后访问：
 
 ```text
-http://localhost:8080/api/health
-http://localhost:8080/api/login.html
+http://localhost:8080/api/login          登录页（JSP 页面）
+http://localhost:8080/api/health         健康检查
 ```
 
 `/api/health` 返回示例：
@@ -117,33 +107,22 @@ http://localhost:8080/api/login.html
 {"code":0,"msg":"ok","data":{"service":"startline-api","version":"0.2.0","time":"2026-12-17 08:50:00","db":"UP","onlineUsers":0}}
 ```
 
-`db` 为 `UP` 说明 HikariCP 连接池和 MySQL 连接正常；`login.html` 为后端框架验收用静态登录页，会显示后端与数据库状态。在 IDEA 中配置 Tomcat 时，Context path 设为 `/api`。
+`db` 为 `UP` 说明 HikariCP 连接池和 MySQL 连接正常。在 IDEA 中配置 Tomcat 时，Context path 设为 `/api`。
 
-### 3. 前端
+### 3. 前端（JSP，随 war 部署）
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+JSP 视图与静态资源位于仓库根目录 `jsp/`，由 `backend/pom.xml` 中 maven-war-plugin 的 `webResources` 配置打进 `api.war`：
 
-访问 `http://localhost:5173`。Vite 已配置代理，`/api` 转发到 `http://localhost:8080`。
+- `jsp/WEB-INF/views/**/*.jsp`：32 个页面 + `common/*.jspf` 公共片段
+- `jsp/static/**`：`css`、`js`（含 `pages/*.js` 页面脚本与 `vendor/echarts.min.js`）、图片与光标
 
-常用脚本：
-
-| 命令 | 说明 |
-| --- | --- |
-| `npm run dev` | 本地开发 |
-| `npm run build` | 生产构建（产物 `frontend/dist`） |
-| `npm run lint` | ESLint 检查（0 warning） |
-| `npm run test` | Vitest 单元测试 |
-| `npm run format` | Prettier 格式化 |
+改完 `jsp/` 下文件后重新 `mvn clean package` 并替换 war 即可（开发时也可直接把 `jsp/` 同步到 Tomcat 解压目录，刷新页面生效）。
 
 ### 4. 验证
 
-1. 浏览器打开 `http://localhost:8080/api/login.html`，看到登录页且下方显示"后端已连通 / 数据库连接正常"。
+1. 浏览器打开 `http://localhost:8080/api/login`，登录后按角色进入首页（管理员 `/api/admin/dashboard`、裁判 `/api/referee/checkin`、学生 `/api/events`）。
 2. 打开 `http://localhost:8080/api/health`，确认 `code=0`、`db=UP`。
-3. 前端执行 `npm run lint`、`npm run test`、`npm run build` 均通过。
+3. 未登录直接访问受保护页面（如 `http://localhost:8080/api/events`）应 302 跳转到 `/api/login?redirect=…`。
 
 ## 默认账号
 
@@ -158,17 +137,10 @@ npm run dev
 ## 打包与演示
 
 ```bash
-# 后端
-cd backend && mvn clean package
-
-# 前端
-cd frontend && npm run build
+cd backend && mvn clean package     # 产出 target/api.war（已包含 JSP 页面与静态资源）
 ```
 
-前端构建产物在 `frontend/dist`。答辩演示可以：
-
-1. 本机 Tomcat 跑后端 + Vite 跑前端；
-2. 或把 `dist` 复制到后端 war 中同源部署，只开 Tomcat；
+答辩演示只需本机 Tomcat 一个进程：把 `api.war` 放入 `webapps`，打开 `http://localhost:8080/api/login` 即可。
 
 ## 文档索引
 
@@ -176,7 +148,7 @@ cd frontend && npm run build
 | --- | --- |
 | 接口契约 | `docs/api.md` |
 | 项目计划 / 需求规格 / 数据库设计 | `docs/design/StartLine-整合文档.md` |
-| 前端设计说明 | `docs/design/StartLine-前端文档.md` |
+| 前端设计说明（JSP） | `docs/design/StartLine-前端文档.md` |
 | 后端设计说明 | `docs/design/StartLine-后端文档.md` |
 | 用例图（draw.io 可编辑） | `docs/design/StartLine-用例图.drawio` |
 | 界面原型（页面清单 14 项 + 原型图 5 幅） | `docs/prototype/StartLine-界面原型.pdf`（源文件 `.html`） |
@@ -188,9 +160,10 @@ cd frontend && npm run build
 - 每天开始先 `git pull`；写完 `git add` → `git commit` → `git push`。
 - 提交信息写明模块与内容，例如 `feat: 报名-名额校验`；每日至少一次提交。
 - 按模块分工，避免两人同时修改同一文件。
-- `db.properties`、`node_modules/`、`dist/`、`target/`、`.env.local` 等不进 Git（见 `.gitignore`）。
+- `db.properties`、`target/`、`.env.local` 等不进 Git（见 `.gitignore`）。
 - 接口以 `docs/api.md` 为准，接口有变更先更新契约再写代码。
+- 前端只改 `jsp/`；后端只改 `backend/`；页面路由以 `PageRoutes.java` 为准。
 
 ## 项目状态
 
-第 1 周（需求与设计）：整合文档、建库脚本、界面原型、可运行工程框架与 32 个前端页面已完成；后端业务接口按 `docs/api.md` 持续接入中，2027 年 1 月答辩。
+第 1 周（需求与设计）：整合文档、建库脚本、界面原型、可运行工程框架与 32 个页面已完成；前端页面采用 JSP（`jsp/`），后端业务接口按 `docs/api.md` 持续接入中（运动会 / 阳光长跑 / 体测模块仍在补齐），2027 年 1 月答辩。

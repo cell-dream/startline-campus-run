@@ -2,7 +2,7 @@
 
 Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet 路由注解不带 `/api` 前缀）
 
-前端开发环境通过 Vite 代理把 `/api` 转发到 `VITE_PROXY_TARGET`（默认 `http://localhost:8080`），生产环境为同源 `/api`。
+JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），无独立前端开发服务器与构建步骤；页面静态资源与接口统一使用 `${pageContext.request.contextPath}`（JS 中用 `SL.ctx()`）作为前缀，页面路由清单见《StartLine-前端文档》第 5 节与 `PageRoutes.java`。
 
 ## 统一约定
 
@@ -21,7 +21,7 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 - 失败时 `msg` 为可直接展示的中文提示，`data` 为 `null`。
 - 标注 `blob` 的接口成功时直接返回二进制流；失败时返回 JSON 信封并通过 HTTP 状态码/Content-Type 区分，前端会解析 blob 中的 JSON 并提示 `msg`。
 - 时间统一使用 `yyyy-MM-dd HH:mm:ss`（日期字段为 `yyyy-MM-dd`）；同时兼容 ISO `yyyy-MM-dd'T'HH:mm:ss` 输入。
-- 前端数值型 ID（如 `id`、`eventId`、`role`、`status`）在 `stores/user.js` 中统一转为 Number。
+- 前端数值型 ID（如 `id`、`eventId`、`role`、`status`）在 `jsp/static/js` 中统一按 Number 处理。
 
 ### 分页
 
@@ -38,14 +38,14 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 }
 ```
 
-- 非分页列表接口的 `data` 统一为 `{ list: [], total: n }`（`useTable` 兼容 `list/records/rows/items`）。
+- 非分页列表接口的 `data` 统一为 `{ list: [], total: n }`（前端 `SL.toList()` 兼容 `list/records/rows/items`）。
 
 ### 鉴权与权限
 
-- 登录成功后前端在请求头携带 `Authorization: Bearer <accessToken>`。
-- access token 有效期 2 小时，refresh token 有效期 7 天；JWT HS256，密钥取环境变量 `JWT_SECRET`（未配置时使用本次启动随机密钥，重启后需重新登录）。
-- `POST /auth/refresh` 会轮换令牌：旧 refreshToken 立即作废，返回新的 `accessToken`/`refreshToken`。前端在 401 时自动尝试刷新并重试原请求，失败则清理会话跳转登录。
-- 退出登录把当前 accessToken 与请求体中的 `refreshToken` 加入黑名单；黑名单令牌再访问返回 401。
+- **JSP 页面用 HttpSession 登录态**：`POST /auth/login` 成功后后端把用户写入 `session.loginUser`（含 `id / username / realName / role` 等），并返回 `Set-Cookie: JSESSIONID; Path=/api; HttpOnly`；页面请求由 `PageFilter` 按会话校验并转发 `/WEB-INF/views/**/*.jsp`；JSP 页面不保存、不发送令牌，JSON 请求由 `AuthFilter` 识别会话。
+- **JWT 通道兼容保留**（供非浏览器客户端）：登录成功后可在请求头携带 `Authorization: Bearer <accessToken>`；access token 有效期 2 小时，refresh token 有效期 7 天；JWT HS256，密钥取环境变量 `JWT_SECRET`（未配置时使用本次启动随机密钥，重启后需重新登录）。
+- `POST /auth/refresh` 会轮换令牌：旧 refreshToken 立即作废，返回新的 `accessToken`/`refreshToken`。JSP 前端不使用 refresh：接口返回 HTTP 401 或 `code = 1002` 时由 `api.js` 直接跳转 `${ctx}/login?redirect=…`。
+- 退出登录使当前 HttpSession 失效，并把当前 accessToken 与请求体中的 `refreshToken` 加入黑名单；黑名单令牌再访问返回 401。
 - 公开接口：`GET /health`、`GET /auth/public-key`、`/auth/captcha`、`/auth/login`、`/auth/register`、`/auth/refresh`、`GET /org/colleges`、`GET /org/majors`。公开接口如携带有效 Bearer 也会附带当前用户身份（不强制登录）。
 - 角色权限：
   - `role = 0` 学生：可访问 `/registrations*`、`/run/*`、`/fitness/*`、`POST /meet/feedback`，以及登录可读的 `/events*`、`/results*`、`/meet/results*`、`/notices`、`/surveys*`。
@@ -103,11 +103,11 @@ Base URL：`/api`（后端 war 部署后的 Context Path 为 `/api`，Servlet �
 | --- | --- | --- |
 | GET | `/api/auth/public-key` | 获取密码传输加密公钥，返回 `{ publicKey, algorithm: "RSA-OAEP-256" }`（`publicKey` 为 SPKI DER 的 Base64） |
 | GET | `/api/auth/captcha` | 获取滑块拼图验证码，返回 `{ captchaKey, bgImage, pieceImage, bgWidth, bgHeight, pieceSize, pieceY }`（图片为 `data:image/png;base64,...`，目标横坐标不返回） |
-| POST | `/api/auth/login` | 请求 `{ username, encryptedPassword, captchaKey, captchaX }`，`encryptedPassword` 为 RSA-OAEP-256 加密后的 Base64 密码，`captchaX` 为拼图块左边缘逻辑横坐标整数（范围 `0 ~ bgWidth - pieceSize`，后端允许 ±5 误差）；账号支持用户名或学号；返回 `{ accessToken, refreshToken, expiresIn, user }` |
+| POST | `/api/auth/login` | 请求 `{ username, encryptedPassword, captchaKey, captchaX }`，`encryptedPassword` 为 RSA-OAEP-256 加密后的 Base64 密码，`captchaX` 为拼图块左边缘逻辑横坐标整数（范围 `0 ~ bgWidth - pieceSize`，后端允许 ±5 误差）；账号支持用户名或学号；返回 `{ accessToken, refreshToken, expiresIn, user }`，同时写入 HttpSession（`loginUser`）并返回 `Set-Cookie: JSESSIONID`（JSP 页面登录态） |
 | POST | `/api/auth/refresh` | 请求 `{ refreshToken }`；返回 `{ accessToken, refreshToken, expiresIn, user }`，旧 refreshToken 失效 |
-| POST | `/api/auth/logout` | 退出登录，请求体可带 `{ refreshToken }`；当前 accessToken 与 refreshToken 加入黑名单 |
+| POST | `/api/auth/logout` | 退出登录，请求体可带 `{ refreshToken }`；使当前 HttpSession 失效，并把当前 accessToken 与 refreshToken 加入黑名单 |
 | POST | `/api/auth/register` | 学生注册。请求 `{ username, encryptedPassword, realName, studentNo, gender, collegeId, majorId, className, phone }`（密码同样用 RSA-OAEP-256 加密），返回用户信息（不含密码/盐） |
-| GET | `/api/auth/me` | 当前登录用户信息（含 `collegeName`、`majorName`，不含 `password`/`salt`） |
+| GET | `/api/auth/me` | 当前登录用户信息（从 HttpSession 或 Bearer 令牌识别当前用户；含 `collegeName`、`majorName`，不含 `password`/`salt`） |
 | PUT | `/api/auth/me` | 修改个人资料 `{ realName?, phone?, className? }`，返回最新用户信息 |
 | PUT | `/api/auth/password` | 修改密码 `{ oldPassword, newPassword }`（新密码 6-32 位且不能与原密码相同） |
 | POST | `/api/auth/avatar` | 上传头像（`multipart/form-data`，字段 `file`，仅图片，≤2MB），返回 `{ url }`，并同步更新用户头像 |
