@@ -186,15 +186,13 @@ textarea:disabled {
   transition: background-color 0.2s, color 0.2s, border-bottom-color 0.2s;
 }
 
-/* 顶部菜单悬停高光：与当前激活项一致（橙色文字 + 底部高亮线），随鼠标移动切换 */
+/* 顶部菜单悬停：只给背景高光，不变橙色文字 */
 .app-menu > li > .el-menu-item:hover,
-.app-submenu:hover > .app-submenu__title,
-.app-submenu.is-open > .app-submenu__title {
-  color: #fbbf24;
+.app-submenu:hover > .app-submenu__title {
   background: rgba(255, 255, 255, 0.08);
-  border-bottom-color: #fbbf24;
 }
 
+/* 当前页面激活项（学生/裁判一级菜单）：唯一的橙色文字高光 */
 .el-menu-item.is-active {
   color: #fbbf24;
   border-bottom-color: #fbbf24;
@@ -221,34 +219,36 @@ textarea:disabled {
   display: block;
 }
 
-/* 点击锁定某个子菜单后：其他栏目悬停不再高亮、也不再展开下拉 */
-.app-menu.has-open .app-submenu:not(.is-open):hover > .app-submenu__title {
+/* 管理员子菜单当前栏目：橙色文字高光 */
+.app-submenu.has-active > .app-submenu__title {
+  color: #fbbf24;
+  border-bottom-color: #fbbf24;
+}
+
+/* 点击锁定子菜单后：橙色文字高光只留在锁定项上，其余项移开橙色 */
+.app-submenu.is-open > .app-submenu__title {
+  color: #fbbf24;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom-color: #fbbf24;
+}
+
+.app-menu.has-open .app-submenu.has-active:not(.is-open) > .app-submenu__title {
   color: #e2e8f0;
-  background: transparent;
   border-bottom-color: transparent;
 }
 
-.app-menu.has-open .app-submenu.has-active:not(.is-open):hover > .app-submenu__title {
-  color: #fbbf24;
-  border-bottom-color: #fbbf24;
+/* 锁定状态下移动鼠标到其他栏目：只有背景高光，不出现橙色文字，也不展开下拉 */
+.app-menu.has-open .app-submenu:not(.is-open):hover > .app-submenu__title {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom-color: transparent;
 }
 
 .app-menu.has-open .app-submenu:not(.is-open):hover > .app-submenu__list {
   display: none;
 }
 
-.app-submenu:hover > .app-submenu__title,
-.app-submenu.is-open > .app-submenu__title {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* 管理员子菜单所在栏目高亮，与一级菜单激活态一致；点击子菜单跳转后保持 */
-.app-submenu.has-active > .app-submenu__title,
-.app-submenu.is-open.has-active > .app-submenu__title {
-  color: #fbbf24;
-  border-bottom-color: #fbbf24;
-}
-
+/* 下拉子项：悬停仅浅色背景，不出现橙色文字 */
 .app-submenu__list .el-menu-item {
   height: 36px;
   padding: 0 20px;
@@ -257,12 +257,14 @@ textarea:disabled {
 }
 
 .app-submenu__list .el-menu-item:hover {
-  color: var(--sl-color-button-text);
-  background: var(--el-color-primary-light-9);
+  color: #606266;
+  background: var(--el-fill-color-light);
 }
 
 .app-submenu__list .el-menu-item.is-active {
-  color: var(--sl-color-button-text);
+  color: #14532d;
+  font-weight: 600;
+  background: var(--el-color-primary-light-9);
   border-bottom: 0;
 }
 
