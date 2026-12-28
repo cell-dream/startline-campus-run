@@ -80,3 +80,42 @@ svg {
   --el-button-disabled-bg-color: var(--el-color-warning-light-5);
   --el-button-disabled-border-color: var(--el-color-warning-light-5);
 }
+
+/* macOS 风格光标（资源源自 https://github.com/ful1e5/apple_cursor，GNU GPLv3） */
+:root,
+body,
+* {
+  cursor: url('/cursors/macos-default.png') 10 5, auto;
+}
+
+a,
+button,
+.el-button,
+[role='button'],
+.quick-link,
+.el-menu-item,
+.el-sub-menu__title,
+.el-pager li,
+.el-select__wrapper,
+.el-checkbox,
+.el-radio,
+label,
+.intro-curtain__skip,
+.slider-captcha__refresh,
+.slider-captcha__retry {
+  cursor: url('/cursors/macos-pointer.png') 12 7, pointer;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  cursor: url('/cursors/macos-input.png') 16 16, ns-resize;
+}
+
+.el-button.is-disabled,
+.el-button:disabled,
+button:disabled,
+input:disabled,
+textarea:disabled {
+  cursor: url('/cursors/macos-default.png') 10 5, default;
+}
