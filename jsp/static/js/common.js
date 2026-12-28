@@ -848,6 +848,8 @@
       li.classList.toggle('is-open', open);
       const title = li.querySelector('.app-submenu__title');
       if (title) title.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const menu = li.closest('.app-menu');
+      if (menu) menu.classList.toggle('has-open', !!menu.querySelector('.app-submenu.is-open'));
     }
     function closeAll(except) {
       submenus.forEach(function (li) {
