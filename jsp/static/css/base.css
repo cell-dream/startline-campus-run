@@ -212,8 +212,20 @@ textarea:disabled {
   box-shadow: var(--el-box-shadow-light);
 }
 
-.app-submenu:hover .app-submenu__list {
+.app-submenu:hover .app-submenu__list,
+.app-submenu.is-open > .app-submenu__list {
   display: block;
+}
+
+.app-submenu:hover > .app-submenu__title,
+.app-submenu.is-open > .app-submenu__title {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 管理员子菜单所在栏目高亮，与一级菜单激活态一致 */
+.app-submenu.has-active > .app-submenu__title {
+  color: #fbbf24;
+  border-bottom-color: #fbbf24;
 }
 
 .app-submenu__list .el-menu-item {
@@ -392,8 +404,24 @@ textarea:disabled {
   --el-button-active-text-color: #ffffff;
   --el-button-active-bg-color: #0f3d22;
   --el-button-active-border-color: #0f3d22;
+  color: #ffffff;
+  background-color: #14532d;
   background-image: linear-gradient(160deg, #14532d 0%, #166534 100%);
+  border-color: #14532d;
   font-weight: 600;
+}
+
+.auth-form__submit.el-button.el-button--primary:hover,
+.auth-form__submit.el-button.el-button--primary:focus {
+  color: #ffffff;
+  background-color: #166534;
+  border-color: #166534;
+}
+
+.auth-form__submit.el-button.el-button--primary:active {
+  color: #ffffff;
+  background-color: #0f3d22;
+  border-color: #0f3d22;
 }
 
 .auth-form__foot {

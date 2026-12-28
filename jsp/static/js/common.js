@@ -837,5 +837,60 @@
     if (document.body && document.body.getAttribute('data-intro') === '1') {
       SL.playIntro();
     }
+    initHeaderSubmenu();
   });
+
+  /* 顶部管理员子菜单：悬停展开 + 点击固定展开，点击外部或 Esc 关闭 */
+  function initHeaderSubmenu() {
+    const submenus = Array.prototype.slice.call(document.querySelectorAll('.app-submenu'));
+    if (!submenus.length) return;
+    function setOpen(li, open) {
+      li.classList.toggle('is-open', open);
+      const title = li.querySelector('.app-submenu__title');
+      if (title) title.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function closeAll(except) {
+      submenus.forEach(function (li) {
+        if (li !== except) setOpen(li, false);
+      });
+    }
+    submenus.forEach(function (li) {
+      const title = li.querySelector('.app-submenu__title');
+      if (!title) return;
+      if (li.querySelector('.app-submenu__list .el-menu-item.is-active')) {
+        li.classList.add('has-active');
+      }
+      title.setAttribute('role', 'button');
+      title.setAttribute('tabindex', '0');
+      title.setAttribute('aria-haspopup', 'true');
+      title.setAttribute('aria-expanded', 'false');
+      title.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = !li.classList.contains('is-open');
+        closeAll(li);
+        setOpen(li, next);
+      });
+      title.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          title.click();
+        } else if (event.key === 'Escape') {
+          setOpen(li, false);
+        }
+      });
+      li.querySelectorAll('.app-submenu__list .el-menu-item').forEach(function (link) {
+        link.addEventListener('click', function () {
+          setOpen(li, false);
+        });
+      });
+    });
+    document.addEventListener('click', function (event) {
+      if (event.target && event.target.closest && event.target.closest('.app-submenu')) return;
+      closeAll(null);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeAll(null);
+    });
+  }
 })();
