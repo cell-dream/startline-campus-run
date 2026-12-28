@@ -4,6 +4,11 @@
   box-sizing: border-box;
 }
 
+/* hidden 属性优先级最高，避免被组件的 display:flex/block 覆盖导致遮罩无法隐藏 */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   min-height: 100%;
