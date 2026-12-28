@@ -570,23 +570,21 @@ textarea:disabled {
   transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 
-/* 快捷入口选中/悬停：橙色高光 */
+/* 快捷入口选中/悬停：浅橙底 + 橙色文字与边框（与「刷新指标」按钮一致） */
 .quick-link:hover,
 .quick-link:focus-visible,
 .quick-link.is-active,
 .quick-link.is-selected {
-  color: #ffffff;
-  background: var(--sl-color-button-hover);
-  border-color: var(--sl-color-button-hover);
-  box-shadow: 0 0 0 3px rgba(230, 162, 60, 0.22);
+  color: var(--sl-color-button-text);
+  background: var(--sl-color-button-bg);
+  border-color: var(--sl-color-button-border);
   outline: none;
 }
 
 .quick-link:active {
-  color: #ffffff;
-  background: var(--sl-color-button-active);
-  border-color: var(--sl-color-button-active);
-  box-shadow: 0 0 0 3px rgba(230, 162, 60, 0.3);
+  color: var(--sl-color-button-text);
+  background: var(--el-color-primary-light-8);
+  border-color: var(--sl-color-button-hover-light);
 }
 
 .qr-dialog {
