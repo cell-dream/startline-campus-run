@@ -1,6 +1,7 @@
 package com.startline.api.filter;
 
 import com.startline.api.common.ApiResponse;
+import com.startline.api.common.PageRoutes;
 import com.startline.api.entity.User;
 import com.startline.api.service.UserService;
 import com.startline.api.service.impl.UserServiceImpl;
@@ -13,15 +14,18 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * 认证与角色过滤器（第 2 周用户与权限）：
- * - 放行登录、注册、验证码、刷新令牌、健康检查和静态资源；
- * - 其余接口必须携带有效 accessToken；
- * - 每次请求按 token 中的 uid 回查数据库，以数据库中的 status / role 为准，不信任前端或旧 token 里的角色。
+ * 认证与角色过滤器（第 2 周用户与权限 / JSP 同源会话）：
+ * - 放行静态资源、登录注册验证码等公开接口；
+ * - 浏览器页面请求交由 PageFilter 按 HttpSession 校验并转发 JSP；
+ * - JSON 接口同时接受 Session 登录态和原有 Authorization: Bearer（JWT 兼容）；
+ * - 每次请求都回查数据库，以数据库中的 status / role 为准。
  */
 @WebFilter("/*")
 public class AuthFilter implements Filter {
@@ -36,7 +40,7 @@ public class AuthFilter implements Filter {
         String method = req.getMethod().toUpperCase();
         String path = path(req);
 
-        if ("OPTIONS".equals(method) || isStatic(path)) {
+        if ("OPTIONS".equals(method) || isStatic(path) || isPageRequest(req, method, path)) {
             chain.doFilter(request, response);
             return;
         }
@@ -45,19 +49,24 @@ public class AuthFilter implements Filter {
             return;
         }
 
-        String header = req.getHeader("Authorization");
-        String token = header != null && header.startsWith("Bearer ")
-                ? header.substring(7).trim() : null;
-        Map<String, Object> payload = JwtUtil.parse(token);
-        if (payload == null || !"access".equals(JwtUtil.typeOf(payload))
-                || JwtUtil.isRevoked(JwtUtil.jtiOf(payload))) {
-            ApiResponse.fail(resp, HttpServletResponse.SC_UNAUTHORIZED, 1002, "未认证或登录已过期");
-            return;
+        Long uid = sessionUid(req);
+        Map<String, Object> payload = null;
+        if (uid == null) {
+            String header = req.getHeader("Authorization");
+            String token = header != null && header.startsWith("Bearer ")
+                    ? header.substring(7).trim() : null;
+            payload = JwtUtil.parse(token);
+            if (payload == null || !"access".equals(JwtUtil.typeOf(payload))
+                    || JwtUtil.isRevoked(JwtUtil.jtiOf(payload))) {
+                ApiResponse.fail(resp, HttpServletResponse.SC_UNAUTHORIZED, 1002, "未认证或登录已过期");
+                return;
+            }
+            uid = JwtUtil.uidOf(payload);
         }
 
         User user;
         try {
-            user = USER_SERVICE.findById(JwtUtil.uidOf(payload));
+            user = USER_SERVICE.findById(uid);
         } catch (RuntimeException e) {
             ApiResponse.fail(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, 5000, "系统异常，请稍后重试");
             return;
@@ -75,8 +84,35 @@ public class AuthFilter implements Filter {
 
         req.setAttribute("uid", user.getId());
         req.setAttribute("role", role);
-        req.setAttribute("tokenPayload", payload);
+        if (payload != null) {
+            req.setAttribute("tokenPayload", payload);
+        }
         chain.doFilter(request, response);
+    }
+
+    /** 浏览器页面请求（GET/HEAD 且 Accept 含 text/html）由 PageFilter 做 Session 校验与 JSP 转发。 */
+    private boolean isPageRequest(HttpServletRequest req, String method, String path) {
+        if (!"GET".equals(method) && !"HEAD".equals(method)) {
+            return false;
+        }
+        String accept = req.getHeader("Accept");
+        if (accept == null || !accept.toLowerCase(Locale.ROOT).contains("text/html")) {
+            return false;
+        }
+        return PageRoutes.match(path) != null;
+    }
+
+    /** 从 HttpSession 读取登录用户 ID（JSP 同源登录后写入 loginUser）。 */
+    private Long sessionUid(HttpServletRequest req) {
+        HttpSession session = req.getSession(false);
+        if (session == null) {
+            return null;
+        }
+        Object value = session.getAttribute("loginUser");
+        if (value instanceof Map<?, ?> map && map.get("id") instanceof Number number) {
+            return number.longValue();
+        }
+        return null;
     }
 
     private String path(HttpServletRequest req) {

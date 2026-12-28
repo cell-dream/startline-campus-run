@@ -96,6 +96,15 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-war-plugin</artifactId>
                 <version>3.5.1</version>
+                <configuration>
+                    <!-- 将仓库根目录 jsp/ 下的 JSP 视图与静态资源一并打进 war -->
+                    <webResources>
+                        <resource>
+                            <directory>${project.basedir}/../jsp</directory>
+                            <targetPath>/</targetPath>
+                        </resource>
+                    </webResources>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

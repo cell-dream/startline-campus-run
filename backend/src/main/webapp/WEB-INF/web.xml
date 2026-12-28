@@ -6,15 +6,7 @@
 
     <display-name>StartLine API</display-name>
 
-    <!-- 前端 Vite 开发地址；生产环境可改为正式域名或同源部署 -->
-    <context-param>
-        <param-name>cors.allowOrigin</param-name>
-        <param-value>http://localhost:5173</param-value>
-    </context-param>
-
-    <welcome-file-list>
-        <welcome-file>login.html</welcome-file>
-    </welcome-file-list>
+    <!-- JSP 同源部署：会话 Cookie（HttpOnly），根路径由 PageFilter 重定向到 /login -->
 
     <session-config>
         <session-timeout>60</session-timeout>

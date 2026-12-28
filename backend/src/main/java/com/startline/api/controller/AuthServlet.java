@@ -12,6 +12,7 @@ import com.startline.api.util.JwtUtil;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -102,7 +103,12 @@ public class AuthServlet extends BaseApiServlet {
 
         String password = decryptPassword(body);
         User user = userService.login(username, password);
-        return issueTokens(user);
+        Map<String, Object> data = issueTokens(user);
+        // JSP 同源登录：写入 HttpSession，页面与后续接口统一按会话校验
+        HttpSession session = req.getSession(true);
+        session.setAttribute("loginUser", new LinkedHashMap<>(user.toView()));
+        session.setAttribute("loginUserId", user.getId());
+        return data;
     }
 
     /** 解密前端 RSA 加密的密码；不接受明文 password 字段。 */
@@ -140,6 +146,11 @@ public class AuthServlet extends BaseApiServlet {
             @SuppressWarnings("unchecked")
             Map<String, Object> accessPayload = (Map<String, Object>) payload;
             JwtUtil.revokePayload(accessPayload);
+        }
+        // JSP 会话退出：使当前 HttpSession 失效
+        HttpSession session = req.getSession(false);
+        if (session != null) {
+            session.invalidate();
         }
         try {
             Map<String, Object> body = body(req);
