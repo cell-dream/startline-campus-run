@@ -49,9 +49,9 @@
   </main>
   <%@ include file="/WEB-INF/views/common/toast.jspf" %>
   <script>window.STARTLINE = ${empty requestScope.bootstrapJson ? '{}' : requestScope.bootstrapJson};</script>
-  <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261228c"></script>
-  <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261228c"></script>
-  <script src="${pageContext.request.contextPath}/static/js/slider-captcha.js?v=20261228c"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/login.js?v=20261228c"></script>
+  <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261228e"></script>
+  <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261228e"></script>
+  <script src="${pageContext.request.contextPath}/static/js/slider-captcha.js?v=20261228e"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/login.js?v=20261228e"></script>
 </body>
 </html>

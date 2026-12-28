@@ -183,12 +183,16 @@ textarea:disabled {
   color: #e2e8f0;
   white-space: nowrap;
   border-bottom: 2px solid transparent;
-  transition: background-color 0.2s, color 0.2s;
+  transition: background-color 0.2s, color 0.2s, border-bottom-color 0.2s;
 }
 
-.el-menu-item:hover,
-.app-submenu:hover .app-submenu__title {
+/* 顶部菜单悬停高光：与当前激活项一致（橙色文字 + 底部高亮线），随鼠标移动切换 */
+.app-menu > li > .el-menu-item:hover,
+.app-submenu:hover > .app-submenu__title,
+.app-submenu.is-open > .app-submenu__title {
+  color: #fbbf24;
   background: rgba(255, 255, 255, 0.08);
+  border-bottom-color: #fbbf24;
 }
 
 .el-menu-item.is-active {
@@ -222,8 +226,9 @@ textarea:disabled {
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* 管理员子菜单所在栏目高亮，与一级菜单激活态一致 */
-.app-submenu.has-active > .app-submenu__title {
+/* 管理员子菜单所在栏目高亮，与一级菜单激活态一致；点击子菜单跳转后保持 */
+.app-submenu.has-active > .app-submenu__title,
+.app-submenu.is-open.has-active > .app-submenu__title {
   color: #fbbf24;
   border-bottom-color: #fbbf24;
 }
@@ -236,7 +241,8 @@ textarea:disabled {
 }
 
 .app-submenu__list .el-menu-item:hover {
-  background: var(--el-fill-color-light);
+  color: var(--sl-color-button-text);
+  background: var(--el-color-primary-light-9);
 }
 
 .app-submenu__list .el-menu-item.is-active {
