@@ -155,6 +155,10 @@ cd backend && mvn clean package     # 产出 target/api.war（已包含 JSP 页�
 | 第 3 章设计补充（类图与时序图） | `docs/design/StartLine-第3章设计补充-类图与时序图.md` |
 | 界面原型（页面清单 14 项 + 原型图 5 幅） | `docs/prototype/StartLine-界面原型.pdf`（源文件 `.html`） |
 
+## 许可证
+
+本项目采用 **MIT + No Capture License (MITNC-1.1)**，SPDX 标识为 `LicenseRef-MITNC-1.1`，完整条款见根目录 `LICENSE`。
+
 ## 协同规则
 
 - 每天开始先 `git pull`；写完 `git add` → `git commit` → `git push`。
