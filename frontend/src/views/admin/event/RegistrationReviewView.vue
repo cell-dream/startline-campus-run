@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import BasePagination from '@/components/base/BasePagination.vue'
 import BaseTable from '@/components/base/BaseTable.vue'
@@ -22,12 +23,19 @@ import { formatDateTime } from '@/utils/format'
 
 defineOptions({ name: 'RegistrationReviewView' })
 
+const route = useRoute()
 const events = ref([])
 const statusOptionsList = statusOptions('registrationStatus')
+const statusFromQuery = statusOptionsList.some(
+  (item) => String(item.value) === String(route.query.status)
+)
+  ? Number(route.query.status)
+  : ''
+const eventIdFromQuery = route.query.eventId || ''
 
 const { loading, list, total, pagination, query, search, reset, load, handlePageChange, handleSizeChange } =
   useTable((params) => fetchAdminRegistrations(compactParams(params)), {
-    initialQuery: { eventId: '', status: '', keyword: '' }
+    initialQuery: { eventId: eventIdFromQuery, status: statusFromQuery, keyword: '' }
   })
 
 const rejectVisible = ref(false)

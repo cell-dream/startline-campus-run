@@ -1,25 +1,19 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import * as echarts from 'echarts'
+import StatusDistributionChart from '@/components/business/StatusDistributionChart.vue'
 import { fetchStatsData, fetchStatsOverview } from '@/api/stats'
-import { pickValue } from '@/utils/data'
+import { fetchEvents } from '@/api/event'
+import { pickValue, toList } from '@/utils/data'
 
 defineOptions({ name: 'DashboardView' })
-
-const STATUS_COLORS = {
-  待审核: '#e6a23c',
-  已通过: '#16a34a',
-  已驳回: '#dc2626',
-  已退赛: '#94a3b8'
-}
 
 const router = useRouter()
 const loading = ref(false)
 const overview = ref({})
-const statusDistribution = ref({ categories: [], values: [] })
-const chartRef = ref(null)
-let statusChart = null
+const statusDistribution = ref(null)
+const events = ref([])
+const selectedEventId = ref('')
 
 const cards = computed(() => {
   const source = overview.value || {}
@@ -72,6 +66,16 @@ const cards = computed(() => {
   return items.map((item) => ({ ...item, value: item.value ?? '—' }))
 })
 
+const expectedTotal = computed(() => {
+  const value = pickValue(overview.value || {}, [
+    'registrationTotal',
+    'registrationCount',
+    'totalRegistrations',
+    'registeredCount'
+  ])
+  return value === undefined || value === null ? null : Number(value)
+})
+
 const quickLinks = [
   { label: '报名审核', path: '/admin/registrations' },
   { label: '赛事管理', path: '/admin/events' },
@@ -84,112 +88,62 @@ const quickLinks = [
   { label: '统计图表', path: '/admin/stats' }
 ]
 
-const statusTotal = computed(() =>
-  statusDistribution.value.values.reduce((sum, value) => sum + (Number(value) || 0), 0)
-)
-const hasStatusData = computed(() => statusDistribution.value.categories.length > 0)
-
-function normalizeStatus(data) {
-  if (!data) {
-    return { categories: [], values: [] }
-  }
-  if (Array.isArray(data.categories) && Array.isArray(data.values)) {
-    return {
-      categories: data.categories.map((item) => String(item)),
-      values: data.values.map((item) => Number(item) || 0)
+async function loadDistribution() {
+  loading.value = true
+  try {
+    const params = { type: 'registrationStatus' }
+    if (selectedEventId.value) {
+      params.eventId = selectedEventId.value
     }
-  }
-  const rows = Array.isArray(data) ? data : Array.isArray(data.list) ? data.list : []
-  return {
-    categories: rows.map((item) => String(item.name ?? item.label ?? item.key ?? '')),
-    values: rows.map((item) => Number(item.value ?? item.count ?? item.total ?? 0) || 0)
+    statusDistribution.value = await fetchStatsData(params)
+  } catch {
+    statusDistribution.value = null
+  } finally {
+    loading.value = false
   }
 }
 
-async function renderStatusChart() {
-  if (!hasStatusData.value) {
-    if (statusChart) {
-      statusChart.dispose()
-      statusChart = null
-    }
-    return
+async function loadOverview() {
+  try {
+    overview.value = (await fetchStatsOverview()) || {}
+  } catch {
+    overview.value = {}
   }
-  await nextTick()
-  if (!statusChart && chartRef.value) {
-    statusChart = echarts.init(chartRef.value)
-  }
-  if (!statusChart) {
-    return
-  }
-  const { categories, values } = statusDistribution.value
-  statusChart.setOption(
-    {
-      tooltip: { trigger: 'item', formatter: '{b}：{c}（{d}%）' },
-      legend: {
-        orient: 'vertical',
-        right: 16,
-        top: 'middle',
-        itemWidth: 10,
-        itemHeight: 10,
-        textStyle: { color: '#475569', fontSize: 12 }
-      },
-      series: [
-        {
-          name: '报名状态分布',
-          type: 'pie',
-          radius: ['55%', '75%'],
-          center: ['36%', '50%'],
-          avoidLabelOverlap: false,
-          label: { show: false },
-          labelLine: { show: false },
-          data: categories.map((name, index) => ({
-            name,
-            value: values[index],
-            itemStyle: { color: STATUS_COLORS[name] || '#94a3b8' }
-          }))
-        }
-      ]
-    },
-    true
-  )
-  statusChart.resize()
 }
 
-function handleStatusResize() {
-  if (statusChart) {
-    statusChart.resize()
+async function loadEvents() {
+  try {
+    events.value = toList(await fetchEvents({ page: 1, size: 100 }))
+  } catch {
+    events.value = []
   }
 }
 
 async function load() {
   loading.value = true
   try {
-    const [overviewResult, statusResult] = await Promise.allSettled([
-      fetchStatsOverview(),
-      fetchStatsData({ type: 'registrationStatus' })
-    ])
-    overview.value = overviewResult.status === 'fulfilled' ? overviewResult.value || {} : {}
-    statusDistribution.value =
-      statusResult.status === 'fulfilled'
-        ? normalizeStatus(statusResult.value)
-        : { categories: [], values: [] }
+    await Promise.all([loadOverview(), loadDistribution()])
   } finally {
     loading.value = false
   }
-  await renderStatusChart()
 }
 
-onMounted(async () => {
-  window.addEventListener('resize', handleStatusResize)
-  await load()
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', handleStatusResize)
-  if (statusChart) {
-    statusChart.dispose()
-    statusChart = null
+function handleStatusSelect(item) {
+  if (item.code === null || item.code === undefined) {
+    return
   }
+  const query = { status: String(item.code) }
+  if (item.eventId) {
+    query.eventId = String(item.eventId)
+  }
+  router.push({ path: '/admin/registrations', query })
+}
+
+watch(selectedEventId, loadDistribution)
+
+onMounted(async () => {
+  await loadEvents()
+  await load()
 })
 </script>
 
@@ -221,59 +175,28 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </el-card>
-    <el-card shadow="never">
-      <template #header>报名状态分布</template>
-      <div v-loading="loading" class="status-chart-wrap">
-        <div v-show="hasStatusData" ref="chartRef" class="status-chart" />
-        <div v-if="hasStatusData" class="status-chart__center">
-          <span>报名总数</span>
-          <strong>{{ statusTotal }}</strong>
-        </div>
-        <el-empty v-if="!loading && !hasStatusData" description="暂无报名状态统计" :image-size="60" />
-      </div>
-    </el-card>
+    <StatusDistributionChart
+      :data="statusDistribution"
+      :loading="loading"
+      :events="events"
+      :event-id="selectedEventId"
+      :expected-total="expectedTotal"
+      show-event-filter
+      show-export
+      clickable
+      @update:event-id="selectedEventId = $event"
+      @select="handleStatusSelect"
+    />
     <el-card shadow="never">
       <template #header>说明</template>
       <ul class="todo-list">
         <li>指标来自 GET /api/admin/stats/overview，统计口径以后端返回为准。</li>
+        <li>
+          报名状态分布来自 GET /api/admin/stats?type=registrationStatus（支持按 eventId
+          筛选）；按状态字典补齐 0 值状态，占比保留 1 位小数，点击扇区或明细可筛选对应状态的报名记录。
+        </li>
         <li>图表趋势与分布请前往「统计图表」页查看（ECharts）。</li>
       </ul>
     </el-card>
   </section>
 </template>
-
-<style scoped lang="scss">
-.status-chart-wrap {
-  position: relative;
-  height: 260px;
-}
-
-.status-chart {
-  width: 100%;
-  height: 100%;
-}
-
-.status-chart__center {
-  position: absolute;
-  top: 50%;
-  left: 36%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-
-  span {
-    font-size: 12px;
-    color: var(--sl-color-text-secondary);
-  }
-
-  strong {
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--sl-color-text);
-  }
-}
-</style>

@@ -32,9 +32,11 @@ startline-campus-run/
 │  └─ startline.sql          # 建库脚本（startline_campus_run，25 张表 + 初始数据）
 ├─ docs/
 │  ├─ api.md                 # 前后端接口契约
-│  ├─ design/                # 整合文档、前端文档、后端文档、用例图（drawio）
+│  ├─ design/                # 整合文档、前后端文档、类图与时序图补充、用例图（drawio）
 │  ├─ prototype/             # 界面原型 PDF / HTML（页面清单 14 项 + 原型图 5 幅）
-│  └─ reports/               # 环境版本核对表、每日实训日报
+│  └─ assets/                # Logo、社交预览图等文档素材
+├─ frontend/                 # 早期 Vue 3 前端工程（当前网页端已切换到 jsp/）
+├─ uploads/                  # 上传文件目录（含演示样例）
 ├─ README.md
 └─ LICENSE
 ```
@@ -151,9 +153,8 @@ cd backend && mvn clean package     # 产出 target/api.war（已包含 JSP 页�
 | 前端设计说明（JSP） | `docs/design/StartLine-前端文档.md` |
 | 后端设计说明 | `docs/design/StartLine-后端文档.md` |
 | 用例图（draw.io 可编辑） | `docs/design/StartLine-用例图.drawio` |
+| 第 3 章设计补充（类图与时序图） | `docs/design/StartLine-第3章设计补充-类图与时序图.md` |
 | 界面原型（页面清单 14 项 + 原型图 5 幅） | `docs/prototype/StartLine-界面原型.pdf`（源文件 `.html`） |
-| 环境版本核对表 | `docs/reports/环境版本核对表.docx` |
-| 实训日报 | `docs/reports/企业应用开发实训日报表_12XX_姓名.docx` |
 
 ## 协同规则
 

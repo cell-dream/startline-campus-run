@@ -276,16 +276,24 @@
   font-size: 13px;
   text-align: left;
   cursor: pointer;
-  color: var(--sl-color-button-text);
-  background: var(--sl-color-button-bg);
-  border: 1px solid var(--sl-color-button-border);
+  color: var(--sl-color-text);
+  background: #ffffff;
+  border: 1px solid var(--sl-color-border);
   border-radius: var(--sl-radius-md);
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .quick-link:hover {
-  color: #ffffff;
-  background: var(--sl-color-button-hover);
-  border-color: var(--sl-color-button-hover);
+  color: var(--sl-color-button-text);
+  background: var(--sl-color-button-bg);
+  border-color: var(--sl-color-button-border);
+  box-shadow: 0 2px 8px rgba(230, 162, 60, 0.12);
+}
+
+.quick-link:active {
+  color: var(--sl-color-button-text);
+  background: var(--el-color-primary-light-8);
+  border-color: var(--sl-color-button-hover-light);
 }
 
 .qr-dialog {
