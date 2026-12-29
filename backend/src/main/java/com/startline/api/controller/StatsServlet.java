@@ -97,21 +97,17 @@ public class StatsServlet extends BaseApiServlet {
             }
             case "survey" -> sql = "SELECT s.title AS name, COUNT(a.id) AS value FROM t_survey s "
                     + "LEFT JOIN t_survey_answer a ON a.survey_id = s.id GROUP BY s.id, s.title ORDER BY s.id ASC";
-            case "run" -> sql = "SELECT e.name AS name, COUNT(r.id) AS value FROM t_event e "
-                    + "LEFT JOIN t_run_record r ON r.id IS NOT NULL AND e.id IS NOT NULL "
-                    + "WHERE 1 = 0 GROUP BY e.id, e.name";
-            case "fitness" -> sql = "SELECT e.name AS name, COUNT(r.id) AS value FROM t_event e "
-                    + "LEFT JOIN t_fitness_record r ON r.id IS NOT NULL AND e.id IS NOT NULL "
-                    + "WHERE 1 = 0 GROUP BY e.id, e.name";
+            case "run" -> sql = "SELECT t.name AS name, COUNT(r.id) AS value FROM t_run_task t "
+                    + "LEFT JOIN t_run_record r ON r.task_id = t.id AND r.status = 1 "
+                    + "GROUP BY t.id, t.name ORDER BY t.id ASC";
+            case "fitness" -> sql = "SELECT p.name AS name, COUNT(r.id) AS value FROM t_fitness_project p "
+                    + "LEFT JOIN t_fitness_record r ON r.project_id = p.id AND r.status = 1 "
+                    + "GROUP BY p.id, p.name ORDER BY p.id ASC";
             default -> throw ApiException.badRequest("统计类型不合法");
         }
         List<Map<String, Object>> rows;
         try (Connection conn = DBUtil.getConnection()) {
-            if ("run".equals(type) || "fitness".equals(type)) {
-                rows = new ArrayList<>();
-            } else {
-                rows = Sql.query(conn, sql, params.toArray());
-            }
+            rows = Sql.query(conn, sql, params.toArray());
         } catch (SQLException e) {
             throw new RuntimeException("查询统计数据失败", e);
         }

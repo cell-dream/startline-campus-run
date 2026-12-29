@@ -148,7 +148,23 @@ public class AuthFilter implements Filter {
 
     private boolean allowed(String path, String method, int role) {
         if (path.startsWith("/admin/")) {
-            return role == 1;
+            if (role == 1) {
+                return true;
+            }
+            if (role == 2) {
+                // 裁判/录入员读取运动会项目与赛程、读取/录入/导入/重算体测成绩
+                if ("GET".equals(method) && ("/admin/meet/items".equals(path)
+                        || "/admin/meet/schedule".equals(path)
+                        || "/admin/fitness/projects".equals(path)
+                        || "/admin/fitness/standards".equals(path)
+                        || "/admin/fitness/records".equals(path))) {
+                    return true;
+                }
+                return "POST".equals(method) && ("/admin/fitness/records".equals(path)
+                        || "/admin/fitness/records/import".equals(path)
+                        || "/admin/fitness/records/recalculate".equals(path));
+            }
+            return false;
         }
         if (path.startsWith("/referee/")) {
             return role == 1 || role == 2;
