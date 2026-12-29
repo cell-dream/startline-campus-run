@@ -157,7 +157,7 @@ cd backend && mvn clean package     # 产出 target/api.war（已包含 JSP 页�
 
 ## 许可证
 
-本项目采用 **MIT + No Capture License (MITNC-1.1)**，SPDX 标识为 `LicenseRef-MITNC-1.1`，完整条款见根目录 `LICENSE`。
+本项目采用 **MIT + NO CLAUDE License（MITNC-1.0）**，SPDX 标识为 `LicenseRef-MITNC-1.0`，完整条款见根目录 `LICENSE`。
 
 ## 协同规则
 
