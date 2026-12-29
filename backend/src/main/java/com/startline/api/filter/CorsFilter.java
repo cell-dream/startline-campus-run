@@ -13,13 +13,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 /**
- * 跨域过滤器：仅允许配置的前端来源（默认 Vite 开发地址），不使用通配符 + 凭证。
+ * 可选跨域过滤器：仅当显式配置 cors.allowOrigin 时生效。
+ * 项目采用 JSP 同源部署，默认不启用跨域。
  */
 @WebFilter("/*")
 public class CorsFilter implements Filter {
 
-    private static final String DEFAULT_ORIGIN = "http://localhost:5173";
-    private String allowedOrigin = DEFAULT_ORIGIN;
+    private String allowedOrigin = "";
 
     @Override
     public void init(FilterConfig filterConfig) {
@@ -39,7 +39,7 @@ public class CorsFilter implements Filter {
         HttpServletResponse resp = (HttpServletResponse) response;
 
         String origin = req.getHeader("Origin");
-        boolean originAllowed = allowedOrigin.equals(origin);
+        boolean originAllowed = !allowedOrigin.isEmpty() && allowedOrigin.equals(origin);
         if (originAllowed) {
             resp.setHeader("Access-Control-Allow-Origin", origin);
             resp.setHeader("Access-Control-Allow-Credentials", "true");

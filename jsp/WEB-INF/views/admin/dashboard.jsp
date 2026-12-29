@@ -4,6 +4,7 @@
 <html lang="zh-CN">
 <head>
   <%@ include file="/WEB-INF/views/common/head.jspf" %>
+  <link rel="stylesheet" href="${pageContext.request.contextPath}/static/css/pages/dashboard.css?v=20261229a" />
 </head>
 <body data-intro="1">
   <%@ include file="/WEB-INF/views/common/header.jspf" %>
@@ -13,7 +14,9 @@
         <h2 class="page-title">后台看板</h2>
         <button type="button" class="el-button" id="btn-refresh">刷新指标</button>
       </div>
+
       <div class="stat-grid" id="stat-grid"></div>
+
       <div class="el-card">
         <div class="el-card__header">快捷入口</div>
         <div class="el-card__body">
@@ -30,27 +33,52 @@
           </div>
         </div>
       </div>
-      <div class="el-card">
-        <div class="el-card__header">报名状态分布</div>
-        <div class="el-card__body">
-          <div class="status-chart-wrap" id="status-chart-wrap">
-            <div class="status-chart" id="status-chart" hidden></div>
-            <div class="status-chart__center" id="status-chart-center" hidden>
-              <span>报名总数</span>
-              <strong id="status-total">0</strong>
+
+      <div class="el-card status-distribution-card" id="status-distribution-card">
+        <div class="el-card__header">
+          <div class="status-distribution-card__header">
+            <span>报名状态分布</span>
+            <div class="status-distribution-card__tools">
+              <select id="sd-event" class="el-select status-distribution-card__select" aria-label="选择赛事">
+                <option value="">全部赛事</option>
+              </select>
+              <div class="el-radio-group sd-radio-group" id="sd-mode-group" role="group" aria-label="数值显示模式">
+                <button type="button" class="el-radio-button is-active" data-mode="percent" aria-pressed="true">占比</button>
+                <button type="button" class="el-radio-button" data-mode="count" aria-pressed="false">数量</button>
+              </div>
+              <div class="el-radio-group sd-radio-group" id="sd-type-group" role="group" aria-label="图表类型">
+                <button type="button" class="el-radio-button is-active" data-type="donut" aria-pressed="true">环形图</button>
+                <button type="button" class="el-radio-button" data-type="bar" aria-pressed="false">条形图</button>
+              </div>
+              <button type="button" class="el-button el-button--small" id="sd-export" disabled>导出 CSV</button>
             </div>
-            <div class="el-empty" id="status-chart-empty" hidden>
+          </div>
+        </div>
+        <div class="el-card__body">
+          <div class="status-summary-grid" id="sd-summary"></div>
+          <div class="status-distribution" id="sd-wrap" style="height: 260px">
+            <div class="status-distribution__chart" id="sd-chart"></div>
+            <div class="status-distribution__center" id="sd-center">
+              <span class="status-distribution__label" id="sd-center-label">报名总数</span>
+              <strong class="status-distribution__value" id="sd-center-value">100.0%</strong>
+              <span class="status-distribution__sub" id="sd-center-sub">0 条 · 4 类状态</span>
+            </div>
+            <div class="el-empty" id="sd-empty" hidden>
               <svg class="el-empty__icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="14" width="44" height="36" rx="4"/><path d="M10 26h44M24 14v36"/></svg>
               <div class="el-empty__description">暂无报名状态统计</div>
             </div>
           </div>
+          <div class="status-breakdown" id="sd-breakdown" hidden></div>
+          <p class="status-distribution__warning" id="sd-warning" hidden></p>
         </div>
       </div>
+
       <div class="el-card">
         <div class="el-card__header">说明</div>
         <div class="el-card__body">
           <ul class="todo-list">
             <li>指标来自 GET /api/admin/stats/overview，统计口径以后端返回为准。</li>
+            <li>报名状态分布来自 GET /api/admin/stats?type=registrationStatus（支持按 eventId 筛选）；按状态字典补齐 0 值状态，占比保留 1 位小数，点击扇区或明细可筛选对应状态的报名记录。</li>
             <li>图表趋势与分布请前往「统计图表」页查看（ECharts）。</li>
           </ul>
         </div>
@@ -62,6 +90,6 @@
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
   <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261229a"></script>
   <script src="${pageContext.request.contextPath}/static/js/vendor/echarts.min.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/dashboard.js?v=20261229a"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/dashboard.js?v=20261229b"></script>
 </body>
 </html>

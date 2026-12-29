@@ -57,7 +57,7 @@ textarea {
   font-size: inherit;
 }
 
-/* macOS 风格光标（资源源自 frontend/public/cursors） */
+/* macOS 风格光标（static/cursors 静态资源） */
 :root,
 body,
 * {

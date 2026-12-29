@@ -1,9 +1,5 @@
-# 依赖与构建产物
-node_modules/
-dist/
+# 构建产物
 target/
-coverage/
-.vite/
 *.class
 *.war
 *.jar
@@ -30,5 +26,4 @@ Thumbs.db
 .workbuddy/
 
 # 临时文件
-npm-debug.log*
 *.tmp

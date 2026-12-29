@@ -252,7 +252,7 @@ window.apiFetch = apiFetch;
 
 **约定：**
 
-1. 页面脚本不直接写 `fetch`，一律调用 `SL.api.*`；路径统一以 `SL.ctx()` 为前缀，写相对 ctx 的路径（如 `/events`、`/admin/registrations`），禁止写死 `/api/...` 或 `http://localhost:5173`。
+1. 页面脚本不直接写 `fetch`，一律调用 `SL.api.*`；路径统一以 `SL.ctx()` 为前缀，写相对 ctx 的路径（如 `/events`、`/admin/registrations`），禁止写死 `/api/...` 或域名。
 2. 请求自动带 `credentials: 'same-origin'`（Session Cookie）；**不设置 `Authorization` 头**。
 3. 统一响应 `{code, msg, data}`：`code === 0` 时 `SL.api.*` 直接 resolve `data`；失败按 `code` 统一 toast（1002 → 跳登录；1003 → 权限不足；其余提示 `msg`），调用方不重复弹提示。
 4. 文件上传用 `FormData` 作为 body，**不要手动设置 `Content-Type`**；文件下载 / 导出用 `SL.api.blob(...)` + `SL.api.saveBlob(resp, '默认文件名')`（文件名优先取 `Content-Disposition`）。

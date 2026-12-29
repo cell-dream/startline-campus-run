@@ -1,0 +1,283 @@
+/*
+ * 后台看板 - 报名状态分布（JSP 版，1:1 复刻看板状态分布组件）
+ * 视觉与交互：赛事筛选、汇总指标、占比/数量切换、环形/条形切换、状态明细联动、导出 CSV。
+ */
+.status-distribution-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.status-distribution-card__tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.status-distribution-card__select {
+  width: 180px;
+  height: 24px;
+  padding: 0 24px 0 8px;
+  font-size: 12px;
+  line-height: 24px;
+  border-radius: 4px;
+}
+
+.sd-radio-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  min-height: 0;
+}
+
+.sd-radio-group[hidden] {
+  display: none;
+}
+
+.sd-radio-group .el-radio-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 11px;
+  margin: 0 0 0 -1px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: #606266;
+  white-space: nowrap;
+  cursor: pointer;
+  background: #ffffff;
+  border: 1px solid #dcdfe6;
+  border-radius: 0;
+  outline: none;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sd-radio-group .el-radio-button:first-child {
+  margin-left: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.sd-radio-group .el-radio-button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.sd-radio-group .el-radio-button:hover {
+  color: #e6a23c;
+}
+
+.sd-radio-group .el-radio-button.is-active {
+  z-index: 1;
+  color: #e6a23c;
+  background: #fdf6ec;
+  border-color: #f3d19e;
+}
+
+.status-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.status-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid var(--sl-color-border);
+  border-left: 3px solid var(--sl-color-primary);
+  border-radius: var(--sl-radius-md);
+}
+
+.status-summary-card--success {
+  border-left-color: var(--sl-color-success);
+}
+
+.status-summary-card--warning {
+  border-left-color: var(--sl-color-warning);
+}
+
+.status-summary-card--danger {
+  border-left-color: var(--sl-color-danger);
+}
+
+.status-summary-card__label {
+  font-size: 12px;
+  color: var(--sl-color-text-secondary);
+}
+
+.status-summary-card__value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--sl-color-text);
+}
+
+.status-summary-card__sub {
+  font-size: 11px;
+  color: var(--sl-color-text-secondary);
+}
+
+.status-distribution {
+  position: relative;
+  width: 100%;
+}
+
+.status-distribution__chart {
+  width: 100%;
+  height: 100%;
+}
+
+.status-distribution__center {
+  position: absolute;
+  top: 50%;
+  left: 30%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.status-distribution__center--compact {
+  top: 42%;
+  left: 50%;
+}
+
+.status-distribution__label {
+  font-size: 12px;
+  color: var(--sl-color-text-secondary);
+}
+
+.status-distribution__value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--sl-color-text);
+}
+
+.status-distribution__sub {
+  font-size: 11px;
+  color: var(--sl-color-text-secondary);
+}
+
+.status-distribution > .el-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+}
+
+.status-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sl-color-border);
+}
+
+.status-breakdown[hidden] {
+  display: none;
+}
+
+.status-breakdown__row {
+  display: grid;
+  grid-template-columns: 10px 72px 1fr 72px 58px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+  margin: 0;
+  text-align: left;
+  cursor: default;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.status-breakdown__row:hover,
+.status-breakdown__row.is-active {
+  background: #f1f5f9;
+}
+
+.status-breakdown__row.is-clickable {
+  cursor: pointer;
+}
+
+.status-breakdown__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.status-breakdown__name {
+  font-size: 12px;
+  color: var(--sl-color-text);
+}
+
+.status-breakdown__track {
+  height: 7px;
+  overflow: hidden;
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+.status-breakdown__fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.35s ease;
+}
+
+.status-breakdown__value,
+.status-breakdown__percent {
+  font-size: 12px;
+  color: var(--sl-color-text-secondary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-breakdown__percent {
+  font-weight: 600;
+  color: var(--sl-color-text);
+}
+
+.status-distribution__warning {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border-radius: 6px;
+}
+
+/* 快捷入口：保持白底，悬停/选中橙色高光，文字水平垂直居中 */
+.quick-grid .quick-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .status-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

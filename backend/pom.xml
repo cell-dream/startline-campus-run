@@ -28,7 +28,7 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- JSTL 3.0：按实训任务清单保留（当前前端为 Vue，后续 JSP 页面可直接使用） -->
+        <!-- JSTL 3.0：JSP 页面使用 JSTL 标签库 -->
         <dependency>
             <groupId>jakarta.servlet.jsp.jstl</groupId>
             <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>

@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * JSP 页面路由表（与《StartLine-Vue转JSP-接口契约》第 4 节一致）：
+ * JSP 页面路由表：
  * 页面 URL -> JSP 视图、可访问角色、导航高亮项与动态路径参数。
  */
 public final class PageRoutes {
