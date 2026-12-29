@@ -6,10 +6,15 @@ import com.startline.api.common.Values;
 import com.startline.api.entity.User;
 import com.startline.api.service.CaptchaService;
 import com.startline.api.service.CryptoService;
+import com.startline.api.service.FileService;
 import com.startline.api.service.UserService;
+import com.startline.api.service.impl.FileServiceImpl;
 import com.startline.api.service.impl.UserServiceImpl;
 import com.startline.api.util.JwtUtil;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.Part;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -24,13 +29,16 @@ import java.util.Map;
  */
 @WebServlet(urlPatterns = {
         "/auth/public-key", "/auth/captcha", "/auth/login", "/auth/register",
-        "/auth/refresh", "/auth/logout", "/auth/me"
+        "/auth/refresh", "/auth/logout", "/auth/me", "/auth/avatar"
 })
+@MultipartConfig(maxFileSize = 2 * 1024 * 1024 + 1024, maxRequestSize = 3 * 1024 * 1024,
+        fileSizeThreshold = 64 * 1024)
 public class AuthServlet extends BaseApiServlet {
 
     private final CaptchaService captchaService = new CaptchaService();
     private final CryptoService cryptoService = new CryptoService();
     private final UserService userService = new UserServiceImpl();
+    private final FileService fileService = new FileServiceImpl();
 
     @Override
     protected void route(HttpServletRequest req, HttpServletResponse resp, String method, String path)
@@ -71,7 +79,27 @@ public class AuthServlet extends BaseApiServlet {
                 requireMethod(method, "GET");
                 ok(resp, currentUser(req).toView());
             }
+            case "/auth/avatar" -> {
+                requireMethod(method, "POST");
+                ok(resp, fileService.upload(requireAvatarPart(req), "avatar", uid(req),
+                        null, null, true));
+            }
             default -> throw ApiException.notFound("接口不存在");
+        }
+    }
+
+    private Part requireAvatarPart(HttpServletRequest req) throws IOException {
+        try {
+            Part part = req.getPart("file");
+            if (part == null || part.getSubmittedFileName() == null
+                    || part.getSubmittedFileName().isBlank()) {
+                throw ApiException.fileInvalid("请选择要上传的头像图片");
+            }
+            return part;
+        } catch (ApiException e) {
+            throw e;
+        } catch (IllegalStateException | ServletException e) {
+            throw ApiException.fileInvalid("头像大小不能超过 2MB");
         }
     }
 

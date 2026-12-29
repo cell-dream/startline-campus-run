@@ -14,7 +14,8 @@ db.properties
 .env.local
 .env.*.local
 *.local
-uploads/
+uploads/*
+!uploads/demo/
 
 # IDE / 编辑器 / 系统
 .idea/

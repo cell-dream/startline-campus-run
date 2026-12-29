@@ -8,6 +8,7 @@ USE startline_campus_run;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- 按依赖逆序删除旧表，保证脚本可重复执行
+DROP TABLE IF EXISTS t_file;
 DROP TABLE IF EXISTS t_status_log;
 DROP TABLE IF EXISTS t_survey_answer;
 DROP TABLE IF EXISTS t_survey;
@@ -555,6 +556,26 @@ CREATE TABLE t_api_state (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ApiStore 联调状态持久化快照';
 
+-- 上传文件元数据表：仅保存相对上传根目录的路径，磁盘文件由 FileServlet 受控读取
+CREATE TABLE t_file (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '文件ID',
+  category VARCHAR(32) NOT NULL COMMENT '业务分类：avatar 头像 / cover 封面 / attachment 附件 / import 导入',
+  owner_id BIGINT NOT NULL COMMENT '上传人ID',
+  original_name VARCHAR(255) NOT NULL COMMENT '原始文件名',
+  stored_name VARCHAR(128) NOT NULL COMMENT '服务端重命名后的文件名',
+  relative_path VARCHAR(512) NOT NULL COMMENT '相对上传根目录的路径，如 demo/xxx.png',
+  content_type VARCHAR(128) NULL DEFAULT NULL COMMENT 'MIME 类型',
+  file_size BIGINT NOT NULL COMMENT '文件大小（字节）',
+  biz_type VARCHAR(32) NULL DEFAULT NULL COMMENT '关联业务类型',
+  biz_id BIGINT NULL DEFAULT NULL COMMENT '关联业务ID',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1 正常 0 已删除',
+  upload_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
+  PRIMARY KEY (id),
+  KEY idx_file_owner (owner_id, upload_time),
+  KEY idx_file_category (category),
+  CONSTRAINT fk_file_owner FOREIGN KEY (owner_id) REFERENCES t_user (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='上传文件元数据表，仅保存相对路径';
+
 -- ================= 初始数据 =================
 INSERT INTO t_college (name, code, status) VALUES
 ('计算机学院', 'CS', 1),
@@ -790,5 +811,13 @@ INSERT INTO t_status_log (biz_type, biz_id, from_status, to_status, operator_id,
 ('REGISTRATION', 4, NULL, 0, 6, '学生提交报名', '2026-12-03 09:30:00'),
 ('REGISTRATION', 4, 0, 2, 1, '审核驳回：资格材料不完整', '2026-12-03 10:00:00'),
 ('EVENT', 1, 0, 1, 1, '发布赛事', '2026-11-28 10:00:00');
+
+-- 上传文件初始数据：相对路径对应 uploads/demo/ 下的示例文件，上传→预览→下载→删除可直接演示
+INSERT INTO t_file (category, owner_id, original_name, stored_name, relative_path, content_type, file_size, biz_type, biz_id, upload_time) VALUES
+('cover', 1, '校园跑步路线图.png', 'startline-route.png', 'demo/startline-route.png', 'image/png', 348, 'EVENT', 1, '2026-12-28 09:10:00'),
+('cover', 1, '校园路跑赛事海报.png', 'event-poster.png', 'demo/event-poster.png', 'image/png', 282, 'EVENT', 1, '2026-12-28 09:15:00'),
+('attachment', 1, '检录签到流程图.png', 'checkin-guide.png', 'demo/checkin-guide.png', 'image/png', 315, 'CHECKIN', 1, '2026-12-28 10:20:00'),
+('attachment', 1, '报名须知.pdf', 'registration-notice.pdf', 'demo/registration-notice.pdf', 'application/pdf', 708, 'REGISTRATION', 1, '2026-12-28 11:00:00'),
+('attachment', 3, '成绩单示例.pdf', 'score-sample.pdf', 'demo/score-sample.pdf', 'application/pdf', 703, 'RESULT', 1, '2026-12-28 14:30:00');
 
 -- 脚本执行完成

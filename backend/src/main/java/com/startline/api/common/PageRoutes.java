@@ -27,6 +27,7 @@ public final class PageRoutes {
         loggedIn("/events", "event/events.jsp", "events", "赛事中心", "/events");
         loggedIn("/profile", "profile/profile.jsp", "profile", "个人中心", "/profile");
         loggedIn("/results", "result/results.jsp", "results", "成绩查询", "/results");
+        loggedIn("/files", "file/files.jsp", "files", "文件中心", "/files");
 
         rolePage("/my/registrations", "event/my-registrations.jsp", "my-registrations", "我的报名",
                 "/my/registrations", new int[]{0});

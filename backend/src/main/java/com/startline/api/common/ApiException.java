@@ -43,4 +43,9 @@ public class ApiException extends RuntimeException {
     public static ApiException notFound(String message) {
         return new ApiException(200, 2003, message);
     }
+
+    /** 文件不合规：类型白名单、大小超限、空文件或路径非法，统一返回 3001。 */
+    public static ApiException fileInvalid(String message) {
+        return new ApiException(200, 3001, message);
+    }
 }
