@@ -15,7 +15,6 @@
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/results' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/results">成绩查询</a></li>
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/run' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/run">阳光长跑</a></li>
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/my/fitness' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/my/fitness">我的体测</a></li>
-            <li><a class="el-menu-item ${requestScope.activeMenu eq '/files' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/files">文件中心</a></li>
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/profile' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/profile">个人中心</a></li>
           </ul>
         </c:when>
@@ -68,7 +67,6 @@
                 <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/fitness/eligibility' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/fitness/eligibility">补测审核</a></li>
               </ul>
             </li>
-            <li><a class="el-menu-item ${requestScope.activeMenu eq '/files' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/files">文件中心</a></li>
           </ul>
         </c:when>
         <c:when test="${sessionScope.loginUser.role == 2}">
@@ -78,7 +76,6 @@
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/referee/meet/results' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/referee/meet/results">运动会成绩录入</a></li>
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/referee/fitness/input' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/referee/fitness/input">体测成绩录入</a></li>
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/results' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/results">成绩查询</a></li>
-            <li><a class="el-menu-item ${requestScope.activeMenu eq '/files' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/files">文件中心</a></li>
             <li><a class="el-menu-item ${requestScope.activeMenu eq '/profile' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/profile">个人中心</a></li>
           </ul>
         </c:when>

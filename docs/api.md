@@ -251,21 +251,21 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/admin/stats/overview` | 后台看板概览：`activeEventCount, registrationTotal, checkinTotal, runRecordTotal, fitnessRecordTotal` 等统计 |
-| GET | `/api/admin/stats` | 图表数据（`type = registration/checkin/run/fitness/survey`，可选 `eventId`），返回 `{ type, categories, values }` |
+| GET | `/api/admin/stats` | 图表数据（`type = registration/registrationStatus/checkin/run/fitness/survey`，可选 `eventId`），返回 `{ type, categories, values }` |
 
-## 文件上传与下载（W3-02，Servlet Part API）
+## 头像上传与文件受控访问（W3-02，Servlet Part API）
+
+> 项目不设通用“文件中心/通用文件上传”页面与接口；文件上传以个人中心头像为主入口，后端保留受控预览、下载与删除能力用于 W3-02 验收。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/auth/avatar` | `multipart/form-data`，字段 `file`，仅 jpg/jpeg/png 且 ≤2MB，UUID 重命名落盘至 `uploads/yyyy-MM-dd/`，同步更新 `t_user.avatar` 为 `/files/{id}/preview`，返回 `{ url, avatar, ... }` |
-| POST | `/files/upload` | `multipart/form-data`，字段 `file` + 可选 `category`（`attachment` 默认 / `cover` / `avatar` / `import`）、`bizType`、`bizId`；`attachment` 允许 jpg/jpeg/png/gif/webp/pdf ≤5MB，`cover` 与 `avatar` 允许 jpg/jpeg/png ≤2MB；校验文件头、UUID 重命名、元数据入库，返回 `{ id, originalName, relativePath, fileSizeLabel, previewUrl, downloadUrl, url }` |
-| GET | `/files` | 文件列表（`category, page, size`）；管理员看全部，其他角色只看本人上传 |
-| GET | `/files/{id}` | 文件元数据（校验访问权限） |
-| GET | `/files/{id}/preview` | 图片在线预览（`Content-Disposition: inline`），非图片返回 `3001` |
+| POST | `/auth/avatar` | `multipart/form-data`，字段 `file`；**严格白名单**仅允许 `.jpg/.jpeg/.png` 且 客户端 MIME 必须为 `image/jpeg`（jpg/jpeg）或 `image/png`（png），扩展名与 MIME 必须一致；校验文件头 → `ImageIO` 解析真实图片（宽高 ≤4096、像素 ≤1600 万）→ 重新编码剥离附加内容 → 超过 2MB 拒绝；UUID 重命名落盘至 `uploads/yyyy-MM-dd/`，数据库只存相对路径；同步更新 `t_user.avatar` 为 `/files/{id}/preview`，并删除被替换旧头像记录与磁盘文件；返回 `{ url, avatar, id, ... }` |
+| GET | `/files/{id}` | 文件元数据（校验登录与访问权限） |
+| GET | `/files/{id}/preview` | 图片在线预览（`Content-Disposition: inline`，仅上传人/管理员；<img> 请求自动携带 Session Cookie） |
 | GET | `/files/{id}/download` | 受控下载（`Content-Disposition: attachment`，UTF-8 文件名）；未登录 `401`，非上传人且非管理员 `403` |
-| DELETE | `/files/{id}` | 删除数据库记录并同步删除磁盘文件，避免残留 |
+| DELETE | `/files/{id}` | 删除记录并同步删除磁盘文件；删除头像文件时清空 `t_user.avatar`；仅上传人/管理员 |
 
-上传根目录由系统属性 `startline.upload.dir` 或环境变量 `STARTLINE_UPLOAD_DIR` 指定，默认工作目录下 `uploads/`；数据库 `t_file.relative_path` 只保存相对路径，不写死绝对路径。文件不合规统一返回 `code=3001`（空文件、类型不在白名单、大小超限、文件头与扩展名不符、路径非法）。
+上传根目录由系统属性 `startline.upload.dir` 或环境变量 `STARTLINE_UPLOAD_DIR` 指定，默认工作目录下 `uploads/`；数据库 `t_file.relative_path` 只保存相对路径，不写死绝对路径。头像不合规统一返回 `code=3001`（空文件、类型不在白名单、MIME 与扩展名不一致、文件头不符、图片无法解析、尺寸超限、大小超限、路径非法）。
 
 健康检查：
 

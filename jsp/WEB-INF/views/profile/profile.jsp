@@ -22,11 +22,11 @@
                 <div class="el-avatar" id="profile-avatar">S</div>
                 <div class="upload-file">
                   <label class="el-upload">
-                    <input type="file" id="avatar-file" accept=".png,.jpg,.jpeg" />
+                    <input type="file" id="avatar-file" accept="image/png,image/jpeg" />
                     <span class="el-button el-button--primary is-plain">上传头像</span>
                   </label>
                   <span class="upload-file__name" id="avatar-name" hidden></span>
-                  <span class="upload-file__tip">jpg / png，不超过 2MB</span>
+                  <span class="upload-file__tip">仅支持 JPG / JPEG / PNG，不超过 2MB</span>
                 </div>
               </div>
               <form id="profile-form" class="el-form" autocomplete="off">
@@ -67,6 +67,6 @@
   <script>window.STARTLINE = ${empty requestScope.bootstrapJson ? '{}' : requestScope.bootstrapJson};</script>
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
   <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/profile.js?v=20261229a"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/profile.js?v=20261229b"></script>
 </body>
 </html>

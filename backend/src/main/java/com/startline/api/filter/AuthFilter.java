@@ -160,8 +160,8 @@ public class AuthFilter implements Filter {
                 || path.startsWith("/run/") || path.startsWith("/fitness/")) {
             return role == 0;
         }
-        // 文件中心与头像上传：要求登录，具体文件的访问权限由 FileServlet 按上传人/角色二次校验
-        if ("/files".equals(path) || path.startsWith("/files/") || "/auth/avatar".equals(path)) {
+        // 头像文件预览/下载：要求登录，具体文件的访问权限由 FileServlet 按上传人/角色二次校验
+        if (path.startsWith("/files/") || "/auth/avatar".equals(path)) {
             return true;
         }
         // 已登录即可访问：/auth/me、/auth/logout、/auth/password 及后续公共查询接口

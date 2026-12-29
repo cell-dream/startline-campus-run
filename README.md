@@ -21,12 +21,12 @@ startline-campus-run/
 │     ├─ java/com/startline/api/
 │     │  ├─ controller/      # Servlet 接口（认证、赛事、报名、检录、成绩、统计、学生、组织、状态日志等）
 │     │  ├─ filter/          # AuthFilter（Session/JWT 鉴权与角色拦截）、PageFilter（页面路由与 JSP 转发）
-│     │  ├─ common/          # 统一响应/异常、PageRoutes（33 条页面路由表）
+│     │  ├─ common/          # 统一响应/异常、PageRoutes（32 条页面路由表）
 │     │  ├─ service/ dao/ entity/ util/ listener/
 │     ├─ resources/          # db.properties.example（本地复制为 db.properties）
 │     └─ webapp/             # WEB-INF/web.xml（JSP 页面由 jsp/ 打入 war）
 ├─ jsp/                      # JSP 前端（随 war 打包，项目唯一前端）
-│  ├─ WEB-INF/views/         # 33 个 .jsp 页面 + common/*.jspf 公共片段
+│  ├─ WEB-INF/views/         # 32 个 .jsp 页面 + common/*.jspf 公共片段
 │  └─ static/                # css / js / js/pages / js/vendor（ECharts）/ img
 ├─ db/
 │  └─ startline.sql          # 建库脚本（startline_campus_run，27 张表 + 初始数据）
@@ -114,7 +114,7 @@ http://localhost:8080/api/health         健康检查
 
 JSP 视图与静态资源位于仓库根目录 `jsp/`，由 `backend/pom.xml` 中 maven-war-plugin 的 `webResources` 配置打进 `api.war`：
 
-- `jsp/WEB-INF/views/**/*.jsp`：33 个页面 + `common/*.jspf` 公共片段
+- `jsp/WEB-INF/views/**/*.jsp`：32 个页面 + `common/*.jspf` 公共片段
 - `jsp/static/**`：`css`、`js`（含 `pages/*.js` 页面脚本与 `vendor/echarts.min.js`）、图片与光标
 
 改完 `jsp/` 下文件后重新 `mvn clean package` 并替换 war 即可（开发时也可直接把 `jsp/` 同步到 Tomcat 解压目录，刷新页面生效）。
@@ -166,4 +166,4 @@ cd backend && mvn clean package     # 产出 target/api.war（已包含 JSP 页�
 
 ## 项目状态
 
-第 1 周（需求与设计）：整合文档、建库脚本、界面原型、可运行工程框架与 33 个页面已完成；前端页面采用 JSP（`jsp/`，项目唯一前端），后端业务接口按 `docs/api.md` 持续接入中（运动会 / 阳光长跑 / 体测模块仍在补齐），2027 年 1 月答辩。
+第 1 周（需求与设计）：整合文档、建库脚本、界面原型、可运行工程框架与 32 个页面已完成；前端页面采用 JSP（`jsp/`，项目唯一前端），后端业务接口按 `docs/api.md` 持续接入中（运动会 / 阳光长跑 / 体测模块仍在补齐），2027 年 1 月答辩。

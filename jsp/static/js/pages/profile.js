@@ -7,6 +7,12 @@
   let saving = false;
   let passwordSaving = false;
 
+  function avatarSrc(url) {
+    if (!url) return '';
+    if (/^https?:\/\//i.test(url)) return url;
+    return url.charAt(0) === '/' ? SL.ctx() + url : url;
+  }
+
   function renderInfo(me) {
     document.getElementById('profile-role').textContent = SL.statusLabel('role', me.role);
     document.getElementById('pf-username').value = me.username || '';
@@ -14,7 +20,7 @@
     document.getElementById('pf-college').value = me.collegeName || '';
     document.getElementById('pf-major').value = me.majorName || '';
     document.getElementById('profile-avatar').innerHTML = me.avatar
-      ? '<img src="' + SL.esc(me.avatar) + '" alt="头像" />'
+      ? '<img src="' + SL.esc(avatarSrc(me.avatar)) + '" alt="头像" />'
       : SL.esc((me.realName || me.username || 'S').slice(0, 1));
   }
 
@@ -38,9 +44,11 @@
     const raw = avatarFile.files && avatarFile.files[0];
     if (!raw) return;
     const name = raw.name.toLowerCase();
-    const acceptList = ['.png', '.jpg', '.jpeg'];
-    if (!acceptList.some(function (ext) { return name.endsWith(ext); })) {
-      SL.toast('文件类型不合规，仅支持：.png,.jpg,.jpeg', 'error');
+    const acceptExt = ['.png', '.jpg', '.jpeg'];
+    const acceptMime = ['image/png', 'image/jpeg'];
+    const mime = String(raw.type || '').toLowerCase();
+    if (!acceptExt.some(function (ext) { return name.endsWith(ext); }) || acceptMime.indexOf(mime) < 0) {
+      SL.toast('头像仅支持 JPG/JPEG/PNG 白名单（扩展名与文件类型需一致）', 'error');
       avatarFile.value = '';
       return;
     }
@@ -59,10 +67,12 @@
       SL.toast('头像已上传', 'success');
       const url = (data && (data.url || data.avatar)) || '';
       if (url) {
-        avatarEl.innerHTML = '<img src="' + SL.esc(url) + '" alt="头像" />';
+        avatarEl.innerHTML = '<img src="' + SL.esc(avatarSrc(url)) + '" alt="头像" />';
       }
     } catch (e) {
       /* 统一提示 */
+    } finally {
+      avatarFile.value = '';
     }
   });
 

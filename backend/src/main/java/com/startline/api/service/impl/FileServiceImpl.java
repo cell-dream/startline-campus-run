@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** 文件上传、预览、受控下载与删除（数据库元数据和磁盘文件保持一致）。 */
 public class FileServiceImpl implements FileService {
@@ -43,6 +45,7 @@ public class FileServiceImpl implements FileService {
         }
 
         long id;
+        String replacedRelativePath = null;
         try (Connection conn = DBUtil.getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -50,11 +53,12 @@ public class FileServiceImpl implements FileService {
                         stored.storedName(), stored.relativePath(), stored.contentType(),
                         stored.fileSize(), normalizeBizType(bizType), bizId);
                 if (asAvatar) {
+                    replacedRelativePath = deleteReplacedAvatarRecord(conn, uid, id);
                     String avatarUrl = "/files/" + id + "/preview";
                     Sql.update(conn, "UPDATE t_user SET avatar = ? WHERE id = ?", avatarUrl, uid);
                 }
                 conn.commit();
-            } catch (SQLException e) {
+            } catch (SQLException | RuntimeException e) {
                 conn.rollback();
                 throw e;
             } finally {
@@ -64,6 +68,12 @@ public class FileServiceImpl implements FileService {
             deleteQuietly(stored.relativePath());
             LOG.log(Level.SEVERE, "文件元数据入库失败", e);
             throw new ApiException(500, 5000, "文件保存失败，请稍后重试");
+        } catch (RuntimeException e) {
+            deleteQuietly(stored.relativePath());
+            throw e;
+        }
+        if (replacedRelativePath != null) {
+            deleteQuietly(replacedRelativePath);
         }
 
         Map<String, Object> row = query(() -> fileDao.findById(id));
@@ -137,6 +147,37 @@ public class FileServiceImpl implements FileService {
     /** 解析磁盘真实路径，供 Servlet 流式读取输出。 */
     public static Path diskPath(Map<String, Object> file) {
         return FileStorage.resolve(String.valueOf(file.get("relativePath")));
+    }
+
+    private static final Pattern AVATAR_URL = Pattern.compile("^/files/(\\d+)/preview$");
+
+    /** 同一事务内删除被替换的旧头像记录，返回其相对路径供提交后清理磁盘文件。 */
+    private String deleteReplacedAvatarRecord(Connection conn, long uid, long newAvatarId) throws SQLException {
+        Map<String, Object> user = Sql.one(conn, "SELECT avatar FROM t_user WHERE id = ?", uid);
+        if (user == null || !(user.get("avatar") instanceof String avatar)) {
+            return null;
+        }
+        Matcher matcher = AVATAR_URL.matcher(avatar.trim());
+        if (!matcher.matches()) {
+            return null;
+        }
+        long oldId;
+        try {
+            oldId = Long.parseLong(matcher.group(1));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (oldId == newAvatarId) {
+            return null;
+        }
+        Map<String, Object> oldFile = Sql.one(conn,
+                "SELECT relative_path AS relativePath FROM t_file WHERE id = ?", oldId);
+        if (oldFile == null) {
+            return null;
+        }
+        fileDao.delete(conn, oldId);
+        Object relativePath = oldFile.get("relativePath");
+        return relativePath == null ? null : String.valueOf(relativePath);
     }
 
     private Map<String, Object> view(Map<String, Object> row) {
