@@ -1595,3 +1595,196 @@ select.el-input--small {
   font-size: 12px;
   color: #606266;
 }
+
+/* ===== 赛事详情 · 报名组别勾选框（Uiverse tall-octopus-55 风格，绿色主题） ===== */
+.sl-group-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 12px;
+  color: var(--sl-color-text-secondary);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sl-group-check input[type='checkbox'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  pointer-events: none;
+}
+
+.sl-group-check__box {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  background-color: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  box-shadow: 3px 3px 0 rgba(20, 83, 45, 0.25);
+  transition: background-color 0.2s ease, background-image 0.2s ease,
+    border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.sl-group-check:hover:not(.is-disabled) .sl-group-check__box {
+  background-color: #ecfdf3;
+  border-color: #166534;
+  box-shadow: 3px 3px 0 #166534;
+  transform: translate(-1px, -1px);
+}
+
+.sl-group-check input:checked + .sl-group-check__box {
+  background-color: #14532d;
+  background-image: linear-gradient(90deg, #14532d, #16a34a);
+  border-color: #14532d;
+  box-shadow: 3px 3px 0 #0f3d22;
+}
+
+.sl-group-check input:checked + .sl-group-check__box::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  -webkit-transform: rotate(45deg);
+  -ms-transform: rotate(45deg);
+  transform: rotate(45deg);
+}
+
+.sl-group-check input:focus-visible + .sl-group-check__box {
+  outline: 2px solid #166534;
+  outline-offset: 2px;
+}
+
+.sl-group-check.is-disabled {
+  cursor: not-allowed;
+  color: #94a3b8;
+}
+
+.sl-group-check.is-disabled .sl-group-check__box {
+  background-color: #f1f5f9;
+  border-color: #e2e8f0;
+  box-shadow: 2px 2px 0 #e2e8f0;
+}
+
+.sl-group-check__hint {
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-group-check__box {
+    transition: none;
+  }
+}
+
+/* ===== 统一输入框外观（Uiverse horrible-rattlesnake-14 风格：浅灰描边 / 悬停加粗 / 聚焦深灰 / 点击微缩） ===== */
+.el-input__inner,
+.el-textarea__inner,
+select.el-select,
+.el-input-number input,
+.el-pagination__jump input,
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']):not([type='color']):not([type='submit']):not([type='button']):not([type='image']):not([type='reset'])),
+textarea {
+  color: #606266;
+  background-color: #ffffff;
+  border: 1px solid #dcdfe6;
+  outline: none;
+  box-shadow: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease,
+    box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.el-input__inner:hover,
+.el-textarea__inner:hover,
+select.el-select:hover,
+.el-input-number input:hover,
+.el-pagination__jump input:hover,
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']):not([type='color']):not([type='submit']):not([type='button']):not([type='image']):not([type='reset'])):hover,
+textarea:hover {
+  border-color: #c0c4cc;
+  background-color: #fafbfc;
+  box-shadow: inset 0 0 0 1px #c0c4cc;
+}
+
+.el-input__inner:focus,
+.el-textarea__inner:focus,
+select.el-select:focus,
+.el-input-number input:focus,
+.el-pagination__jump input:focus,
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']):not([type='color']):not([type='submit']):not([type='button']):not([type='image']):not([type='reset'])):focus,
+textarea:focus {
+  border-color: #606266;
+  background-color: #ffffff;
+  box-shadow: inset 0 0 0 1px #606266, 0 0 0 2px rgba(96, 98, 102, 0.1);
+}
+
+.el-input__inner:active:not(:disabled),
+.el-textarea__inner:active:not(:disabled),
+select.el-select:active:not(:disabled),
+.el-input-number input:active:not(:disabled),
+.el-pagination__jump input:active:not(:disabled),
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']):not([type='color']):not([type='submit']):not([type='button']):not([type='image']):not([type='reset'])):active:not(:disabled),
+textarea:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.el-input.is-disabled .el-input__inner,
+.el-input__inner:disabled,
+.el-textarea__inner:disabled,
+select.el-select:disabled,
+.el-input-number input:disabled,
+input:disabled,
+textarea:disabled {
+  color: #a8abb2;
+  background-color: #f5f7fa;
+  border-color: #e4e7ed;
+  box-shadow: none;
+  transform: none;
+}
+
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: #a8abb2;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-input__inner,
+  .el-textarea__inner,
+  select.el-select,
+  .el-input-number input,
+  .el-pagination__jump input,
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']):not([type='color']):not([type='submit']):not([type='button']):not([type='image']):not([type='reset'])),
+  textarea {
+    transition: none;
+  }
+
+  .el-input__inner:active,
+  .el-textarea__inner:active,
+  select.el-select:active,
+  .el-input-number input:active,
+  .el-pagination__jump input:active,
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']):not([type='color']):not([type='submit']):not([type='button']):not([type='image']):not([type='reset'])):active,
+  textarea:active {
+    transform: none;
+  }
+}

@@ -4,7 +4,7 @@
   const empty = document.getElementById('event-empty');
   const pager = document.getElementById('event-pager');
   const totalEl = document.getElementById('event-total');
-  const state = { page: 1, size: 10, total: 0, keyword: '', type: '', status: '', loading: false };
+  const state = { page: 1, size: 20, total: 0, keyword: '', type: '', status: '', loading: false };
 
   function fillSelect(id, options, placeholder) {
     const el = document.getElementById(id);
@@ -30,6 +30,7 @@
       '<div><dt>类型</dt><dd>' + SL.esc(typeText) + '</dd></div>' +
       '<div><dt>地点</dt><dd>' + SL.esc(event.location || '—') + '</dd></div>' +
       '<div><dt>比赛日期</dt><dd>' + SL.esc(event.eventDate || '—') + '</dd></div>' +
+      '<div><dt>报名组别</dt><dd>' + SL.esc(event.groupCount != null ? event.groupCount + ' 个组别' : '—') + '</dd></div>' +
       '<div><dt>报名时间</dt><dd>' + SL.esc(signRange) + '</dd></div>' +
       '</dl>' +
       '<footer class="event-card__foot"><button type="button" class="el-button el-button--primary el-button--small" data-view="' + SL.esc(event.id) + '">查看详情</button></footer>' +

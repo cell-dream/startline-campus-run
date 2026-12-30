@@ -428,24 +428,64 @@ textarea:disabled {
   --el-button-active-text-color: #ffffff;
   --el-button-active-bg-color: #0f3d22;
   --el-button-active-border-color: #0f3d22;
+  position: relative;
+  overflow: hidden;
   color: #ffffff;
   background-color: #14532d;
-  background-image: linear-gradient(160deg, #14532d 0%, #166534 100%);
+  background-image: linear-gradient(135deg, #14532d 0%, #166534 100%);
   border-color: #14532d;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 #0f3d22, 0 8px 18px rgba(20, 83, 45, 0.18);
   font-weight: 600;
+  letter-spacing: 0.08em;
+  transition: transform 0.2s ease, box-shadow 0.2s ease,
+    background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.auth-form__submit.el-button.el-button--primary::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 0.55s ease;
 }
 
 .auth-form__submit.el-button.el-button--primary:hover,
-.auth-form__submit.el-button.el-button--primary:focus {
+.auth-form__submit.el-button.el-button--primary:focus-visible {
   color: #ffffff;
   background-color: #166534;
+  background-image: linear-gradient(135deg, #166534 0%, #1b7a3d 100%);
   border-color: #166534;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #0f3d22, 0 12px 24px rgba(20, 83, 45, 0.24);
+}
+
+.auth-form__submit.el-button.el-button--primary:hover::after,
+.auth-form__submit.el-button.el-button--primary:focus-visible::after {
+  transform: translateX(120%);
 }
 
 .auth-form__submit.el-button.el-button--primary:active {
   color: #ffffff;
   background-color: #0f3d22;
+  background-image: linear-gradient(315deg, #14532d 0%, #0f3d22 100%);
   border-color: #0f3d22;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0b2e19, 0 2px 8px rgba(20, 83, 45, 0.16);
+}
+
+.auth-form__submit.el-button.el-button--primary:focus-visible {
+  outline: 2px solid rgba(22, 101, 52, 0.45);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-form__submit.el-button.el-button--primary,
+  .auth-form__submit.el-button.el-button--primary::after {
+    transition: none;
+  }
 }
 
 .auth-form__foot {

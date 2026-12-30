@@ -83,6 +83,6 @@
   <script>window.STARTLINE = ${empty requestScope.bootstrapJson ? '{}' : requestScope.bootstrapJson};</script>
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
   <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/event-detail.js?v=20261229a"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/event-detail.js?v=20261230b"></script>
 </body>
 </html>

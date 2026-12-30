@@ -26,15 +26,15 @@
       const stopped = Number(group.status) === 0;
       const full = remaining <= 0;
       const selected = Number(selectedGroupId) === Number(group.id);
-      let actionText = '选择';
-      if (stopped) actionText = '已停用';
-      else if (full) actionText = '名额已满';
-      else if (selected) actionText = '已选择';
+      let hint = '';
+      if (stopped) hint = '已停用';
+      else if (full) hint = '名额已满';
+      else if (!canRegister()) hint = '未开放';
       return Object.assign({}, group, {
         remaining: remaining,
         disabled: !canRegister() || stopped || full,
         selected: selected,
-        actionText: actionText
+        hint: hint
       });
     });
     SL.renderTable(tableEl, {
@@ -47,11 +47,20 @@
         { label: '已报', width: '80px', align: 'right', key: 'signedCount' },
         { label: '剩余', width: '80px', align: 'right', key: 'remaining' },
         { label: '费用(元)', width: '100px', align: 'right', render: function (r) { return Number(r.fee || 0).toFixed(2); } },
-        { label: '性别限制', width: '100px', render: function (r) { return SL.esc(SL.statusLabel('genderLimit', r.genderLimit)); } },
+        { label: '参赛资格', width: '110px', render: function (r) {
+          const limit = Number(r.genderLimit || 0);
+          return limit === 1 ? '限男生报名' : limit === 2 ? '限女生报名' : '不限性别';
+        } },
         {
           label: '操作', width: '110px', align: 'center',
           render: function (r) {
-            return '<button type="button" class="el-button el-button--small' + (r.selected ? ' el-button--primary' : '') + '" data-pick="' + SL.esc(r.id) + '"' + (r.disabled ? ' disabled' : '') + '>' + SL.esc(r.actionText) + '</button>';
+            const title = r.disabled ? (r.hint || '不可选择') : (r.selected ? '取消选择' : '选择该组别');
+            return '<label class="sl-group-check' + (r.disabled ? ' is-disabled' : '') + '" title="' + SL.esc(title) + '">' +
+              '<input type="checkbox" data-pick="' + SL.esc(r.id) + '"' + (r.selected ? ' checked' : '') +
+              (r.disabled ? ' disabled' : '') + ' aria-label="选择组别：' + SL.esc(r.name || '') + '" />' +
+              '<span class="sl-group-check__box" aria-hidden="true"></span>' +
+              (r.hint ? '<span class="sl-group-check__hint">' + SL.esc(r.hint) + '</span>' : '') +
+              '</label>';
           }
         }
       ]
@@ -106,9 +115,10 @@
   }
 
   tableEl.addEventListener('click', function (event) {
-    const btn = event.target.closest('[data-pick]');
-    if (!btn || btn.disabled) return;
-    selectedGroupId = btn.getAttribute('data-pick');
+    const input = event.target.closest('input[data-pick]');
+    if (!input || input.disabled) return;
+    const id = input.getAttribute('data-pick');
+    selectedGroupId = String(selectedGroupId) === String(id) ? null : id;
     renderGroups();
     renderSelected();
   });
