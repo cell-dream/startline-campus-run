@@ -80,7 +80,7 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 - 长跑记录状态 `runRecord.status`：`0` 待审核、`1` 已通过、`2` 已驳回、`3` 异常
 - 长跑异常类型 `anomalyType`：`1` 配速异常、`2` 打卡点缺失/顺序错误、`3` 里程异常、`4` 非任务有效期；异常处理状态 `status`：`0` 待处理、`1` 已判定无效（对应记录被驳回）、`2` 已恢复待审核
 - 体测记录状态 `fitnessRecord.status`：`1` 通过、`2` 需补测（不合格）、`3` 作废；成绩等级 `grade`：优秀/良好/及格/不及格
-- 补测资格状态 `fitnessEligibility.status`：`0` 未申请、`1` 待审核、`2` 已通过、`3` 已驳回；个人成绩接口同时返回 `eligibilityStatus`
+- 补测资格状态 `fitnessEligibility.status`：`0` 未申请、`1` 待审核、`2` 已通过、`3` 已驳回、`4` 已关闭（重测/重算成绩合格后自动关闭待审核的补测资格）；个人成绩接口同时返回 `eligibilityStatus`
 - 运动会项目类型 `meetItem.type`：`0` 径赛、`1` 田赛；赛程 `resultStatus`：`0` 未录成绩、`1` 已录成绩
 - 公告状态 `notice.status`：`0` 草稿、`1` 已发布；公告范围 `scope`：`0` 全校、`1` 指定学院（`collegeIds` 逗号分隔）
 - 问卷状态 `survey.status`：`0` 草稿、`1` 进行中、`2` 已结束

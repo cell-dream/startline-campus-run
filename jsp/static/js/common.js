@@ -44,7 +44,7 @@
     taskStatus: { 0: { label: '停用', tone: 'info' }, 1: { label: '启用', tone: 'success' } },
     routeStatus: { 0: { label: '停用', tone: 'info' }, 1: { label: '启用', tone: 'success' } },
     fitnessRecordStatus: { 1: { label: '有效', tone: 'success' }, 2: { label: '待补测', tone: 'warning' }, 3: { label: '免测', tone: 'info' } },
-    eligibilityStatus: { 0: { label: '未申请', tone: 'info' }, 1: { label: '待审核', tone: 'warning' }, 2: { label: '已通过', tone: 'success' }, 3: { label: '不通过', tone: 'danger' } },
+    eligibilityStatus: { 0: { label: '未申请', tone: 'info' }, 1: { label: '待审核', tone: 'warning' }, 2: { label: '已通过', tone: 'success' }, 3: { label: '不通过', tone: 'danger' }, 4: { label: '已关闭', tone: 'info' } },
     noticeStatus: { 0: { label: '草稿', tone: 'info' }, 1: { label: '已发布', tone: 'success' }, 2: { label: '已下线', tone: 'danger' } },
     feedbackStatus: { 0: { label: '待处理', tone: 'warning' }, 1: { label: '已回复', tone: 'success' }, 2: { label: '已关闭', tone: 'info' } }
   };

@@ -63,7 +63,7 @@
     }
     SL.openImportDialog({
       title: '批量导入体测成绩',
-      tip: '按当前项目与学期导入 .xlsx（≤ 5MB），每 500 行一个事务，逐行返回成功 / 失败原因',
+      tip: '按当前项目与学期导入 .xlsx（≤ 5MB），逐行校验并返回成功 / 失败原因',
       submitImport: function (file) {
         const fd = new FormData();
         fd.append('file', file);

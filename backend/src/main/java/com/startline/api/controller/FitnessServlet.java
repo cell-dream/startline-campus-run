@@ -655,13 +655,20 @@ public class FitnessServlet extends BaseApiServlet {
     }
 
     private void syncEligibility(Connection conn, long userId, String term, boolean pass, String reason) throws SQLException {
-        if (!pass) {
+        if (pass) {
+            // 重测/重算后成绩合格时，自动关闭此前仍在待审核的补测资格
             Sql.update(conn,
-                    "INSERT INTO t_fitness_eligibility (user_id, term, reason, status) VALUES (?,?,?,1) "
-                            + "ON DUPLICATE KEY UPDATE reason=VALUES(reason), "
-                            + "status=IF(status=2, 2, 1), update_time=NOW()",
-                    userId, term, reason);
+                    "UPDATE t_fitness_eligibility SET status=4, "
+                            + "review_remark=COALESCE(review_remark, '成绩已合格，自动关闭'), reviewed_at=NOW() "
+                            + "WHERE user_id=? AND term=? AND status=1",
+                    userId, term);
+            return;
         }
+        Sql.update(conn,
+                "INSERT INTO t_fitness_eligibility (user_id, term, reason, status) VALUES (?,?,?,1) "
+                        + "ON DUPLICATE KEY UPDATE reason=VALUES(reason), "
+                        + "status=IF(status IN (2, 4), status, 1), update_time=NOW()",
+                userId, term, reason);
     }
 
     private static String currentTerm() {
