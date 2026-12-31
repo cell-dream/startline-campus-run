@@ -16,11 +16,25 @@
   fillSelect('q-type', SL.statusOptions('eventType'));
   fillSelect('q-status', SL.statusOptions('eventStatus'));
 
+  function toLocalInput(value) {
+    if (!value) return '';
+    return String(value).replace(' ', 'T').slice(0, 19);
+  }
+
+  function todayText() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+
   function openEditor(row) {
     const form = Object.assign(
       { id: null, name: '', type: 1, location: '', eventDate: '', signStart: '', signEnd: '', description: '', cover: '' },
       row || {}
     );
+    const today = todayText();
     const dlg = SL.openDialog({
       title: form.id ? '编辑赛事' : '新建赛事',
       width: '560px',
@@ -33,9 +47,9 @@
         }).join('') +
         '</div></div></div>' +
         '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:100px">比赛地点</label><div class="el-form-item__content"><div class="el-input"><input class="el-input__inner" name="location" placeholder="请输入比赛地点" value="' + SL.esc(form.location) + '" /></div></div></div>' +
-        '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:100px">比赛日期</label><div class="el-form-item__content"><input class="el-input__inner" type="date" name="eventDate" value="' + SL.esc(form.eventDate) + '" /></div></div>' +
-        '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:100px">报名开始</label><div class="el-form-item__content"><input class="el-input__inner" type="datetime-local" step="1" name="signStart" value="' + SL.esc(form.signStart) + '" /></div></div>' +
-        '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:100px">报名截止</label><div class="el-form-item__content"><input class="el-input__inner" type="datetime-local" step="1" name="signEnd" value="' + SL.esc(form.signEnd) + '" /></div></div>' +
+        '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:100px">比赛日期</label><div class="el-form-item__content"><input class="el-input__inner" type="date" name="eventDate" value="' + SL.esc(String(form.eventDate || '').slice(0, 10)) + '" /></div></div>' +
+        '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:100px">报名开始</label><div class="el-form-item__content"><input class="el-input__inner" type="datetime-local" step="1" name="signStart" value="' + SL.esc(toLocalInput(form.signStart)) + '" /></div></div>' +
+        '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:100px">报名截止</label><div class="el-form-item__content"><input class="el-input__inner" type="datetime-local" step="1" name="signEnd" value="' + SL.esc(toLocalInput(form.signEnd)) + '" /></div></div>' +
         '<div class="el-form-item"><label class="el-form-item__label" style="width:100px">赛事说明</label><div class="el-form-item__content"><textarea class="el-textarea__inner" name="description" rows="3" placeholder="请输入赛事说明">' + SL.esc(form.description) + '</textarea></div></div>' +
         '</form>',
       footerHtml:
@@ -47,9 +61,37 @@
       name: [{ required: true, message: '请输入赛事名称' }],
       type: [{ required: true, message: '请选择赛事类型' }],
       location: [{ required: true, message: '请输入比赛地点' }],
-      eventDate: [{ required: true, message: '请选择比赛日期' }],
-      signStart: [{ required: true, message: '请选择报名开始时间' }],
-      signEnd: [{ required: true, message: '请选择报名截止时间' }]
+      eventDate: [
+        { required: true, message: '请选择比赛日期' },
+        {
+          validator: function (value) {
+            if (!form.id && value && value < today) return '比赛日期不能早于今天';
+            return '';
+          }
+        }
+      ],
+      signStart: [
+        { required: true, message: '请选择报名开始时间' },
+        {
+          validator: function (value) {
+            const end = SL.fieldValue(formEl, 'signEnd');
+            if (value && end && new Date(end) <= new Date(value)) return '报名开始时间必须早于报名截止时间';
+            return '';
+          }
+        }
+      ],
+      signEnd: [
+        { required: true, message: '请选择报名截止时间' },
+        {
+          validator: function (value) {
+            const start = SL.fieldValue(formEl, 'signStart');
+            const eventDate = SL.fieldValue(formEl, 'eventDate');
+            if (value && start && new Date(value) <= new Date(start)) return '报名截止时间必须晚于报名开始时间';
+            if (value && eventDate && value.slice(0, 10) > eventDate) return '报名截止时间不能晚于比赛日期';
+            return '';
+          }
+        }
+      ]
     });
     dlg.footer.querySelector('#btn-save-event').addEventListener('click', async function () {
       if (!validator.validate()) return;

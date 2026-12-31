@@ -232,6 +232,15 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 | GET | `/api/admin/surveys` | 问卷管理列表（含 `questionCount`） |
 | GET | `/api/admin/surveys/{id}/stats` | 问卷统计（回收份数与每题选项分布） |
 
+- 报名时间必须满足：报名开始 < 报名截止，报名截止不能晚于比赛日期；新建赛事比赛日期不能早于今天
+- 后端校验（`EventServiceImpl` 和 `RegistrationServiceImpl` 双重拦截）：
+  - 保存赛事时 `signEnd.toLocalDate()` 不能晚于 `eventDate`
+  - 新赛事 `eventDate` 不能早于今天
+  - 比赛日期已过不能发布赛事
+  - 提交报名时比赛日期已过或已到直接返回 2001，即使赛事仍是已发布状态
+- 前端详情页 `event-detail.js` 的 `registrationState()` 同时判断赛事状态、报名开始/截止时间、比赛日期，未开放时禁用组别选择和提交按钮并显示原因
+- 管理员赛事弹窗使用浏览器 datetime-local 原生校验 + 自定义提示：报名开始必须早于报名截止，报名截止不能晚于比赛日期
+
 ## 角色管理与组织架构（管理端）
 
 | 方法 | 路径 | 说明 |

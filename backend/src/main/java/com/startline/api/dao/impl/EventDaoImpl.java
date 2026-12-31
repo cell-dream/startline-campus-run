@@ -153,7 +153,8 @@ public class EventDaoImpl implements EventDao {
     @Override
     public Map<String, Object> findForUpdate(Connection conn, long id) {
         try {
-            return Sql.one(conn, "SELECT id, status FROM t_event WHERE id = ? FOR UPDATE", id);
+            return Sql.one(conn, "SELECT id, status, event_date AS eventDate, sign_start AS signStart, "
+                    + "sign_end AS signEnd FROM t_event WHERE id = ? FOR UPDATE", id);
         } catch (SQLException e) {
             throw new RuntimeException("锁定赛事状态失败", e);
         }

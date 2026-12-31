@@ -86,6 +86,13 @@ public class EventServiceImpl implements EventService {
             throw ApiException.badRequest("报名截止时间必须晚于报名开始时间");
         }
         Date eventDate = DateTimeUtil.parseDate(body, "eventDate", "比赛日期", true);
+        if (signEnd.toLocalDateTime().toLocalDate().isAfter(eventDate.toLocalDate())) {
+            throw ApiException.badRequest("报名截止时间不能晚于比赛日期");
+        }
+        Long id = Values.longVal(body, "id");
+        if (id == null && eventDate.toLocalDate().isBefore(java.time.LocalDate.now())) {
+            throw ApiException.badRequest("比赛日期不能早于今天");
+        }
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("name", name);
@@ -98,7 +105,6 @@ public class EventServiceImpl implements EventService {
         data.put("cover", cover);
         data.put("createBy", operatorId);
 
-        Long id = Values.longVal(body, "id");
         if (id == null) {
             Integer status = Values.intVal(body, "status");
             if (status == null) {
@@ -139,6 +145,13 @@ public class EventServiceImpl implements EventService {
             }
             int from = Values.intVal(row, "status", -1);
             BizStatus.requireTransition(BizStatus.EVENT, from, status);
+            if (status == 1 && row.get("eventDate") != null) {
+                java.time.LocalDate eventDate = java.time.LocalDate.parse(
+                        String.valueOf(row.get("eventDate")).substring(0, 10));
+                if (eventDate.isBefore(java.time.LocalDate.now())) {
+                    throw ApiException.business("比赛日期已过，不能发布赛事");
+                }
+            }
             if (eventDao.updateStatus(conn, id, from, status) == 0) {
                 throw ApiException.conflict("赛事状态已变化，请刷新后重试");
             }

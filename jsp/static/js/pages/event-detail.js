@@ -14,11 +14,48 @@
   let selectedGroupId = null;
   let submitting = false;
 
+  function localDateText(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+
+  function parseDateTime(value) {
+    if (!value) return null;
+    const parsed = new Date(String(value).replace(' ', 'T'));
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  function registrationState() {
+    if (!eventInfo) return { ok: false, message: '赛事不存在或已下架' };
+    if (Number(eventInfo.status) !== 1) {
+      return { ok: false, message: '当前赛事不在报名中状态，暂不可报名。' };
+    }
+    const now = new Date();
+    const start = parseDateTime(eventInfo.signStart);
+    const end = parseDateTime(eventInfo.signEnd);
+    if (start && now < start) {
+      return { ok: false, message: '报名尚未开始，请稍后再来。' };
+    }
+    if (end && now > end) {
+      return { ok: false, message: '报名已截止，不能再提交报名。' };
+    }
+    if (eventInfo.eventDate) {
+      const eventDate = String(eventInfo.eventDate).slice(0, 10);
+      if (localDateText(now) >= eventDate) {
+        return { ok: false, message: '比赛日期已到或已过，不能报名。' };
+      }
+    }
+    return { ok: true, message: '' };
+  }
+
   function canRegister() {
-    return eventInfo && Number(eventInfo.status) === 1;
+    return registrationState().ok;
   }
 
   function renderGroups() {
+    const state = registrationState();
     const rows = groups.map(function (group) {
       const quota = Number(group.quota || 0);
       const signedCount = Number(group.signedCount || 0);
@@ -29,10 +66,10 @@
       let hint = '';
       if (stopped) hint = '已停用';
       else if (full) hint = '名额已满';
-      else if (!canRegister()) hint = '未开放';
+      else if (!state.ok) hint = state.message.replace(/。$/, '');
       return Object.assign({}, group, {
         remaining: remaining,
-        disabled: !canRegister() || stopped || full,
+        disabled: !state.ok || stopped || full,
         selected: selected,
         hint: hint
       });
@@ -72,7 +109,7 @@
     const selected = groups.find(function (g) { return Number(g.id) === Number(selectedGroupId); });
     if (selected) selectedEl.textContent = selected.name;
     else selectedEl.textContent = '请先在上方组别表中选择组别';
-    submitBtn.disabled = !selectedGroupId;
+    submitBtn.disabled = !selectedGroupId || !canRegister();
   }
 
   function renderDetail() {
@@ -92,7 +129,12 @@
     document.getElementById('d-sign-start').textContent = SL.formatDateTime(eventInfo.signStart);
     document.getElementById('d-sign-end').textContent = SL.formatDateTime(eventInfo.signEnd);
     document.getElementById('d-desc').textContent = eventInfo.description || '暂无说明';
-    alertEl.hidden = canRegister();
+    const state = registrationState();
+    alertEl.hidden = state.ok;
+    if (!state.ok) {
+      const span = alertEl.querySelector('span');
+      if (span) span.textContent = state.message;
+    }
     renderGroups();
     renderSelected();
   }
@@ -135,6 +177,11 @@
 
   async function submit() {
     if (submitting) return;
+    const state = registrationState();
+    if (!state.ok) {
+      SL.toast(state.message, 'warning');
+      return;
+    }
     if (!selectedGroupId) {
       SL.toast('请先选择报名组别', 'warning');
       return;

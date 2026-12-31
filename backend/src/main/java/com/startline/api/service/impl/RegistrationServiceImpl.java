@@ -15,6 +15,7 @@ import com.startline.api.util.DateTimeUtil;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,20 @@ public class RegistrationServiceImpl implements RegistrationService {
             int eventStatus = Values.intVal(event, "status", -1);
             if (eventStatus != 1) {
                 throw ApiException.business("当前赛事不在报名状态");
+            }
+            Object eventDateValue = event.get("eventDate");
+            if (eventDateValue != null) {
+                String eventDateText = String.valueOf(eventDateValue).trim();
+                if (eventDateText.length() >= 10) {
+                    LocalDate eventDate = LocalDate.parse(eventDateText.substring(0, 10));
+                    LocalDate today = LocalDate.now();
+                    if (today.isAfter(eventDate)) {
+                        throw ApiException.business("比赛日期已过，不能报名");
+                    }
+                    if (today.equals(eventDate)) {
+                        throw ApiException.business("比赛日期已到，不能报名");
+                    }
+                }
             }
             Timestamp signStart = DateTimeUtil.timestampOf(event.get("signStart"));
             Timestamp signEnd = DateTimeUtil.timestampOf(event.get("signEnd"));
