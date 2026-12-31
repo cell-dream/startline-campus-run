@@ -20,6 +20,7 @@
   const modeGroup = document.getElementById('sd-mode-group');
   const typeGroup = document.getElementById('sd-type-group');
   const exportBtn = document.getElementById('sd-export');
+  const panelCharts = { participation: null, run: null, fitness: null };
 
   const state = {
     overview: {},
@@ -574,6 +575,167 @@
     renderChart();
   }
 
+  /* ============ 看板附加统计图表 ============ */
+
+  function disposePanelChart(key) {
+    if (panelCharts[key]) {
+      panelCharts[key].dispose();
+      panelCharts[key] = null;
+    }
+  }
+
+  function comparisonRows(regData, checkinData) {
+    const regCats = (regData && regData.categories) || [];
+    const regValues = (regData && regData.values) || [];
+    const checkinMap = {};
+    ((checkinData && checkinData.categories) || []).forEach(function (name, index) {
+      checkinMap[String(name)] = Number(((checkinData && checkinData.values) || [])[index] || 0);
+    });
+    return regCats
+      .map(function (name, index) {
+        const key = String(name);
+        return {
+          name: key,
+          reg: Number(regValues[index] || 0),
+          checkin: Number(checkinMap[key] || 0)
+        };
+      })
+      .filter(function (row) { return row.reg > 0 || row.checkin > 0; })
+      .sort(function (a, b) { return b.reg - a.reg || b.checkin - a.checkin; })
+      .slice(0, 8);
+  }
+
+  function renderParticipationChart(regData, checkinData) {
+    const chartEl = document.getElementById('event-participation-chart');
+    const emptyEl = document.getElementById('event-participation-empty');
+    if (!chartEl || !emptyEl) return;
+    const rows = comparisonRows(regData, checkinData);
+    if (!rows.length) {
+      chartEl.hidden = true;
+      emptyEl.hidden = false;
+      disposePanelChart('participation');
+      return;
+    }
+    chartEl.hidden = false;
+    emptyEl.hidden = true;
+    chartEl.style.height = Math.max(300, rows.length * 42 + 84) + 'px';
+    if (!panelCharts.participation) panelCharts.participation = echarts.init(chartEl);
+    panelCharts.participation.setOption(
+      {
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          backgroundColor: '#ffffff',
+          borderColor: '#e2e8f0',
+          borderWidth: 1,
+          textStyle: { color: '#0f172a', fontSize: 12 }
+        },
+        legend: { top: 0, itemWidth: 12, itemHeight: 10, textStyle: { color: '#334155' } },
+        grid: { left: 140, right: 42, top: 36, bottom: 24 },
+        xAxis: {
+          type: 'value',
+          axisLabel: { color: '#64748b' },
+          splitLine: { lineStyle: { color: '#eef2f7' } }
+        },
+        yAxis: {
+          type: 'category',
+          inverse: true,
+          data: rows.map(function (row) { return row.name; }),
+          axisTick: { show: false },
+          axisLine: { show: false },
+          axisLabel: { color: '#334155', width: 124, overflow: 'truncate' }
+        },
+        series: [
+          {
+            name: '报名人数',
+            type: 'bar',
+            barMaxWidth: 14,
+            data: rows.map(function (row) { return row.reg; }),
+            itemStyle: { color: '#14532d', borderRadius: [0, 3, 3, 0] },
+            label: { show: true, position: 'right', color: '#334155', fontSize: 11 }
+          },
+          {
+            name: '签到人数',
+            type: 'bar',
+            barMaxWidth: 14,
+            data: rows.map(function (row) { return row.checkin; }),
+            itemStyle: { color: '#e6a23c', borderRadius: [0, 3, 3, 0] },
+            label: { show: true, position: 'right', color: '#92400e', fontSize: 11 }
+          }
+        ]
+      },
+      true
+    );
+    panelCharts.participation.resize();
+  }
+
+  function renderPanelBar(key, chartId, emptyId, data, color, seriesName) {
+    const chartEl = document.getElementById(chartId);
+    const emptyEl = document.getElementById(emptyId);
+    if (!chartEl || !emptyEl) return;
+    const cats = (data && data.categories) || [];
+    const vals = (data && data.values) || [];
+    const rows = cats
+      .map(function (name, index) { return { name: String(name), value: Number(vals[index] || 0) }; })
+      .filter(function (row) { return row.value > 0; })
+      .sort(function (a, b) { return b.value - a.value; })
+      .slice(0, 8);
+    if (!rows.length) {
+      chartEl.hidden = true;
+      emptyEl.hidden = false;
+      disposePanelChart(key);
+      return;
+    }
+    chartEl.hidden = false;
+    emptyEl.hidden = true;
+    chartEl.style.height = Math.max(280, rows.length * 40 + 70) + 'px';
+    if (!panelCharts[key]) panelCharts[key] = echarts.init(chartEl);
+    panelCharts[key].setOption(
+      {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        grid: { left: 132, right: 42, top: 18, bottom: 24 },
+        xAxis: {
+          type: 'value',
+          axisLabel: { color: '#64748b' },
+          splitLine: { lineStyle: { color: '#eef2f7' } }
+        },
+        yAxis: {
+          type: 'category',
+          inverse: true,
+          data: rows.map(function (row) { return row.name; }),
+          axisTick: { show: false },
+          axisLine: { show: false },
+          axisLabel: { color: '#334155', width: 116, overflow: 'truncate' }
+        },
+        series: [
+          {
+            name: seriesName,
+            type: 'bar',
+            barMaxWidth: 18,
+            data: rows.map(function (row) { return row.value; }),
+            itemStyle: { color: color, borderRadius: [0, 3, 3, 0] },
+            label: { show: true, position: 'right', color: '#334155', fontSize: 11 }
+          }
+        ]
+      },
+      true
+    );
+    panelCharts[key].resize();
+  }
+
+  async function loadExtraCharts() {
+    const safe = function (p) { return p.catch(function () { return null; }); };
+    const results = await Promise.all([
+      safe(SL.api.get('/admin/stats', { type: 'registration' })),
+      safe(SL.api.get('/admin/stats', { type: 'checkin' })),
+      safe(SL.api.get('/admin/stats', { type: 'run' })),
+      safe(SL.api.get('/admin/stats', { type: 'fitness' }))
+    ]);
+    renderParticipationChart(results[0], results[1]);
+    renderPanelBar('run', 'run-task-chart', 'run-task-empty', results[2], '#14532d', '通过记录');
+    renderPanelBar('fitness', 'fitness-project-chart', 'fitness-project-empty', results[3], '#e6a23c', '合格人数');
+  }
+
   /* ============ 数据加载 ============ */
 
   async function loadEvents() {
@@ -613,7 +775,7 @@
   async function load() {
     SL.setLoading(page, true);
     try {
-      await Promise.all([loadOverview(), loadDistribution()]);
+      await Promise.all([loadOverview(), loadDistribution(), loadExtraCharts()]);
     } finally {
       SL.setLoading(page, false);
     }
@@ -674,12 +836,18 @@
       const observer = new ResizeObserver(function () { applyCompactMode(); });
       observer.observe(wrapEl);
     }
-    window.addEventListener('resize', function () { applyCompactMode(); });
+    window.addEventListener('resize', function () {
+      applyCompactMode();
+      Object.keys(panelCharts).forEach(function (key) {
+        if (panelCharts[key]) panelCharts[key].resize();
+      });
+    });
     window.addEventListener('beforeunload', function () {
       if (state.chart) {
         state.chart.dispose();
         state.chart = null;
       }
+      Object.keys(panelCharts).forEach(function (key) { disposePanelChart(key); });
     });
   }
 

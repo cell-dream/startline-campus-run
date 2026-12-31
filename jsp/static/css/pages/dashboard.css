@@ -281,3 +281,40 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* 看板附加统计图表 */
+.dashboard-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.dashboard-panel-grid--full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dashboard-panel .el-card__header {
+  font-weight: 600;
+}
+
+.dashboard-panel__chart {
+  width: 100%;
+  min-height: 260px;
+}
+
+.dashboard-panel__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .dashboard-panel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -4,7 +4,7 @@
 <html lang="zh-CN">
 <head>
   <%@ include file="/WEB-INF/views/common/head.jspf" %>
-  <link rel="stylesheet" href="${pageContext.request.contextPath}/static/css/pages/dashboard.css?v=20261229a" />
+  <link rel="stylesheet" href="${pageContext.request.contextPath}/static/css/pages/dashboard.css?v=20261231a" />
 </head>
 <body data-intro="1">
   <%@ include file="/WEB-INF/views/common/header.jspf" %>
@@ -73,12 +73,46 @@
         </div>
       </div>
 
+      <div class="dashboard-panel-grid dashboard-panel-grid--full">
+        <div class="el-card dashboard-panel">
+          <div class="el-card__header">各赛事报名与签到对比</div>
+          <div class="el-card__body">
+            <div class="dashboard-panel__chart" id="event-participation-chart" style="height: 300px"></div>
+            <div class="el-empty dashboard-panel__empty" id="event-participation-empty" hidden>
+              <div class="el-empty__description">暂无赛事报名或签到数据</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-panel-grid">
+        <div class="el-card dashboard-panel">
+          <div class="el-card__header">长跑任务通过记录</div>
+          <div class="el-card__body">
+            <div class="dashboard-panel__chart" id="run-task-chart" style="height: 280px"></div>
+            <div class="el-empty dashboard-panel__empty" id="run-task-empty" hidden>
+              <div class="el-empty__description">暂无长跑任务通过记录</div>
+            </div>
+          </div>
+        </div>
+        <div class="el-card dashboard-panel">
+          <div class="el-card__header">体测项目合格人数</div>
+          <div class="el-card__body">
+            <div class="dashboard-panel__chart" id="fitness-project-chart" style="height: 280px"></div>
+            <div class="el-empty dashboard-panel__empty" id="fitness-project-empty" hidden>
+              <div class="el-empty__description">暂无体测合格记录</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="el-card">
         <div class="el-card__header">说明</div>
         <div class="el-card__body">
           <ul class="todo-list">
             <li>指标来自 GET /api/admin/stats/overview，统计口径以后端返回为准。</li>
             <li>报名状态分布来自 GET /api/admin/stats?type=registrationStatus（支持按 eventId 筛选）；按状态字典补齐 0 值状态，占比保留 1 位小数，点击扇区或明细可筛选对应状态的报名记录。</li>
+            <li>各赛事报名与签到对比来自 registration / checkin 统计；长跑任务通过记录、体测项目合格人数分别来自 run / fitness 统计，均只展示有数据的项目。</li>
             <li>图表趋势与分布请前往「统计图表」页查看（ECharts）。</li>
           </ul>
         </div>
@@ -90,6 +124,6 @@
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
   <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261231b"></script>
   <script src="${pageContext.request.contextPath}/static/js/vendor/echarts.min.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/dashboard.js?v=20261229b"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/dashboard.js?v=20261231a"></script>
 </body>
 </html>
