@@ -27,18 +27,50 @@
   }
 
   function render() {
-    SL.renderTable(tableEl, {
-      loading: loading,
-      emptyText: '暂无赛程，请先自动编排',
-      rows: rows,
-      columns: [
-        { label: '比赛项目', key: 'itemName' },
-        { label: '轮次', width: '90px', render: function (r) { return Number(r.round) === 1 ? '决赛' : '预赛'; } },
-        { label: '组次', width: '110px', render: function (r, i) { return '<input class="el-input__inner el-input--small" type="number" min="1" data-idx="' + i + '" data-field="heat" value="' + SL.esc(r.heat === null || r.heat === undefined ? '' : r.heat) + '" style="width:110px" />'; } },
-        { label: '道次', width: '110px', render: function (r, i) { return '<input class="el-input__inner el-input--small" type="number" min="1" data-idx="' + i + '" data-field="lane" value="' + SL.esc(r.lane === null || r.lane === undefined ? '' : r.lane) + '" style="width:110px" />'; } },
-        { label: '场地', width: '150px', render: function (r, i) { return '<input class="el-input__inner el-input--small" data-idx="' + i + '" data-field="place" value="' + SL.esc(r.place || '') + '" style="width:150px" />'; } },
-        { label: '比赛时间', width: '220px', render: function (r, i) { return '<input class="el-input__inner el-input--small" type="datetime-local" step="1" data-idx="' + i + '" data-field="startTime" value="' + SL.esc(String(r.startTime || '').replace(' ', 'T').slice(0, 19)) + '" style="width:220px" />'; } }
-      ]
+    if (loading || !rows.length) {
+      tableEl.classList.add('el-table', 'el-table--striped');
+      SL.renderTable(tableEl, {
+        loading: loading,
+        emptyText: '暂无赛程，请先自动编排',
+        rows: [],
+        columns: []
+      });
+      return;
+    }
+    SL.setLoading(tableEl, false);
+    tableEl.classList.remove('el-table', 'el-table--striped');
+    const groups = SL.groupByItem(rows);
+    tableEl.innerHTML = groups
+      .map(function (group, gi) {
+        return (
+          '<section class="meet-item-group">' +
+          '<div class="meet-item-group__head">' +
+          '<h3 class="meet-item-group__title">' + SL.esc(group.itemName) + '</h3>' +
+          '<span class="meet-item-group__meta">' + group.rows.length + ' 条赛程</span>' +
+          '</div>' +
+          '<div class="el-table el-table--striped" id="schedule-group-' + gi + '"></div>' +
+          '</section>'
+        );
+      })
+      .join('');
+    const columns = [
+      { label: '轮次', width: '90px', render: function (r) { return Number(r.round) === 1 ? '决赛' : '预赛'; } },
+      { label: '组次', width: '130px', render: function (r) { return '<input class="el-input__inner el-input--small" type="number" min="1" data-idx="' + r._rowIndex + '" data-field="heat" value="' + SL.esc(r.heat === null || r.heat === undefined ? '' : r.heat) + '" style="width:110px" />'; } },
+      { label: '道次', width: '130px', render: function (r) { return '<input class="el-input__inner el-input--small" type="number" min="1" data-idx="' + r._rowIndex + '" data-field="lane" value="' + SL.esc(r.lane === null || r.lane === undefined ? '' : r.lane) + '" style="width:110px" />'; } },
+      { label: '场地', width: '170px', render: function (r) { return '<input class="el-input__inner el-input--small" data-idx="' + r._rowIndex + '" data-field="place" value="' + SL.esc(r.place || '') + '" style="width:150px" />'; } },
+      { label: '比赛时间', width: '230px', render: function (r) { return '<input class="el-input__inner el-input--small" type="datetime-local" step="1" data-idx="' + r._rowIndex + '" data-field="startTime" value="' + SL.esc(String(r.startTime || '').replace(' ', 'T').slice(0, 19)) + '" style="width:220px" />'; } }
+    ];
+    groups.forEach(function (group, gi) {
+      const host = document.getElementById('schedule-group-' + gi);
+      const groupRows = group.rows.map(function (row) {
+        return Object.assign({}, row, { _rowIndex: rows.indexOf(row) });
+      });
+      SL.renderTable(host, {
+        loading: false,
+        emptyText: '暂无赛程',
+        rows: groupRows,
+        columns: columns
+      });
     });
   }
 

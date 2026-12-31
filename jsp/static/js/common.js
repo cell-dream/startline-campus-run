@@ -95,6 +95,29 @@
     return [];
   };
 
+  /** 按比赛项目（itemId/itemName）分组，保持原顺序，用于赛程和成绩分项目展示。 */
+  SL.groupByItem = function (rows) {
+    const groups = [];
+    const map = new Map();
+    (rows || []).forEach(function (row) {
+      const key = row && row.itemId !== undefined && row.itemId !== null
+        ? 'id:' + row.itemId
+        : 'name:' + ((row && (row.itemName || row.item)) || '未命名项目');
+      let group = map.get(key);
+      if (!group) {
+        group = {
+          itemId: row ? row.itemId : null,
+          itemName: (row && (row.itemName || row.item)) || '未命名项目',
+          rows: []
+        };
+        map.set(key, group);
+        groups.push(group);
+      }
+      group.rows.push(row);
+    });
+    return groups;
+  };
+
   SL.compactParams = function (params) {
     const result = {};
     if (!params) return result;

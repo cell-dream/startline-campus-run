@@ -14,26 +14,54 @@
   }
 
   function render() {
-    SL.renderTable(tableEl, {
-      loading: loading,
-      emptyText: '暂无赛程与参赛安排',
-      rows: rows,
-      columns: [
-        { label: '项目', key: 'itemName' },
-        { label: '轮次', width: '80px', render: function (r) { return Number(r.round) === 1 ? '决赛' : '预赛'; } },
-        { label: '组次', key: 'heat', width: '70px', align: 'center' },
-        { label: '道次', key: 'lane', width: '70px', align: 'center' },
-        { label: '运动员', key: 'realName', width: '100px' },
-        { label: '场地', key: 'place', width: '110px' },
-        { label: '比赛时间', width: '150px', render: function (r) { return SL.esc(SL.formatDateTime(r.startTime)); } },
-        { label: '状态', width: '100px', render: function (r) { return SL.statusTag('resultStatus', r.resultStatus); } },
-        {
-          label: '操作', width: '100px', align: 'center',
-          render: function (r) {
-            return '<button type="button" class="el-button el-button--primary el-button--small is-plain" data-edit="' + SL.esc(r.id) + '">录入</button>';
-          }
+    if (loading || !rows.length) {
+      tableEl.classList.add('el-table', 'el-table--striped');
+      SL.renderTable(tableEl, {
+        loading: loading,
+        emptyText: '暂无赛程与参赛安排',
+        rows: [],
+        columns: []
+      });
+      return;
+    }
+    SL.setLoading(tableEl, false);
+    tableEl.classList.remove('el-table', 'el-table--striped');
+    const groups = SL.groupByItem(rows);
+    tableEl.innerHTML = groups
+      .map(function (group, gi) {
+        return (
+          '<section class="meet-item-group">' +
+          '<div class="meet-item-group__head">' +
+          '<h3 class="meet-item-group__title">' + SL.esc(group.itemName) + '</h3>' +
+          '<span class="meet-item-group__meta">' + group.rows.length + ' 人</span>' +
+          '</div>' +
+          '<div class="el-table el-table--striped" id="referee-meet-group-' + gi + '"></div>' +
+          '</section>'
+        );
+      })
+      .join('');
+    const columns = [
+      { label: '轮次', width: '80px', render: function (r) { return Number(r.round) === 1 ? '决赛' : '预赛'; } },
+      { label: '组次', key: 'heat', width: '70px', align: 'center' },
+      { label: '道次', key: 'lane', width: '70px', align: 'center' },
+      { label: '运动员', key: 'realName', width: '100px' },
+      { label: '场地', key: 'place', width: '110px' },
+      { label: '比赛时间', width: '150px', render: function (r) { return SL.esc(SL.formatDateTime(r.startTime)); } },
+      { label: '状态', width: '100px', render: function (r) { return SL.statusTag('resultStatus', r.resultStatus); } },
+      {
+        label: '操作', width: '100px', align: 'center',
+        render: function (r) {
+          return '<button type="button" class="el-button el-button--primary el-button--small is-plain" data-edit="' + SL.esc(r.id) + '">录入</button>';
         }
-      ]
+      }
+    ];
+    groups.forEach(function (group, gi) {
+      SL.renderTable(document.getElementById('referee-meet-group-' + gi), {
+        loading: false,
+        emptyText: '暂无赛程与参赛安排',
+        rows: group.rows,
+        columns: columns
+      });
     });
   }
 

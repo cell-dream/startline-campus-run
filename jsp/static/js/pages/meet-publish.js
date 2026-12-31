@@ -13,7 +13,6 @@
     { label: '名次', width: '80px', align: 'center', render: function (r, i) { return SL.esc(r.rank === null || r.rank === undefined ? i + 1 : r.rank); } },
     { label: '姓名', key: 'realName', width: '110px' },
     { label: '学号', key: 'studentNo', width: '120px' },
-    { label: '项目', key: 'itemName' },
     { label: '成绩', width: '140px', align: 'right', render: function (r) { return SL.esc(r.scoreText !== null && r.scoreText !== undefined ? r.scoreText : r.score !== null && r.score !== undefined ? r.score : '—'); } },
     { label: '备注', key: 'remark' }
   ];
@@ -24,7 +23,43 @@
   }
 
   function render() {
-    SL.renderTable(tableEl, { loading: loading, emptyText: activeTab === 'awards' ? '暂无公示数据' : '暂无公示数据', rows: rows, columns: columns });
+    if (loading || !rows.length) {
+      tableEl.classList.add('el-table', 'el-table--striped');
+      SL.renderTable(tableEl, {
+        loading: loading,
+        emptyText: '暂无公示数据',
+        rows: [],
+        columns: columns
+      });
+      return;
+    }
+    SL.setLoading(tableEl, false);
+    tableEl.classList.remove('el-table', 'el-table--striped');
+    const groups = SL.groupByItem(rows);
+    tableEl.innerHTML = groups
+      .map(function (group, gi) {
+        const meta = activeTab === 'awards'
+          ? '获奖 ' + group.rows.length + ' 人'
+          : '共 ' + group.rows.length + ' 条成绩';
+        return (
+          '<section class="meet-item-group">' +
+          '<div class="meet-item-group__head">' +
+          '<h3 class="meet-item-group__title">' + SL.esc(group.itemName) + '</h3>' +
+          '<span class="meet-item-group__meta">' + meta + '</span>' +
+          '</div>' +
+          '<div class="el-table el-table--striped" id="publish-group-' + gi + '"></div>' +
+          '</section>'
+        );
+      })
+      .join('');
+    groups.forEach(function (group, gi) {
+      SL.renderTable(document.getElementById('publish-group-' + gi), {
+        loading: false,
+        emptyText: '暂无公示数据',
+        rows: group.rows,
+        columns: columns
+      });
+    });
   }
 
   async function loadEvents() {
