@@ -25,6 +25,7 @@
               <ul class="app-submenu__list">
                 <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/dashboard' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/dashboard">后台看板</a></li>
                 <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/stats' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/stats">统计图表</a></li>
+                <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/org' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/org">学院专业</a></li>
               </ul>
             </li>
             <li class="app-submenu">
@@ -34,13 +35,7 @@
                 <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/registrations' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/registrations">报名审核</a></li>
               </ul>
             </li>
-            <li class="app-submenu">
-              <span class="app-submenu__title">学生</span>
-              <ul class="app-submenu__list">
-                <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/students' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/students">学生管理</a></li>
-                <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/org' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/org">学院专业</a></li>
-              </ul>
-            </li>
+            <li><a class="el-menu-item ${requestScope.activeMenu eq '/admin/roles' ? 'is-active' : ''}" href="${pageContext.request.contextPath}/admin/roles">角色管理</a></li>
             <li class="app-submenu">
               <span class="app-submenu__title">长跑</span>
               <ul class="app-submenu__list">

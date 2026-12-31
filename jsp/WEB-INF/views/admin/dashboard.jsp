@@ -23,7 +23,7 @@
           <div class="quick-grid">
             <button type="button" class="quick-link" data-path="/admin/registrations">报名审核</button>
             <button type="button" class="quick-link" data-path="/admin/events">赛事管理</button>
-            <button type="button" class="quick-link" data-path="/admin/students">学生管理</button>
+            <button type="button" class="quick-link" data-path="/admin/roles">角色管理</button>
             <button type="button" class="quick-link" data-path="/admin/run/records">记录审核</button>
             <button type="button" class="quick-link" data-path="/admin/run/anomalies">异常检测</button>
             <button type="button" class="quick-link" data-path="/admin/meet/schedule">赛程编排</button>

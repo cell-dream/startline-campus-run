@@ -50,8 +50,8 @@ public final class PageRoutes {
                 "报名审核", "/admin/registrations", new int[]{1});
         rolePage("/admin/stats", "admin/stats/stats.jsp", "admin-stats", "统计图表",
                 "/admin/stats", new int[]{1});
-        rolePage("/admin/students", "admin/student/students.jsp", "admin-students", "学生管理",
-                "/admin/students", new int[]{1});
+        rolePage("/admin/roles", "admin/student/roles.jsp", "admin-roles", "角色管理",
+                "/admin/roles", new int[]{1});
         rolePage("/admin/org", "admin/student/org.jsp", "admin-org", "学院专业",
                 "/admin/org", new int[]{1});
         rolePage("/admin/run/tasks", "admin/run/tasks.jsp", "admin-run-tasks", "任务配置",

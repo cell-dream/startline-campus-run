@@ -27,7 +27,7 @@
             <div class="el-form-item"><div class="el-form-item__content"><button type="button" class="el-button el-button--primary" id="btn-submit-single">录入单条成绩</button></div></div>
           </form>
           <div id="single-result"></div>
-          <p class="muted">提示：学生 ID 对应学生账号的 userId（管理员可在「学生管理」中查看）；批量导入按当前所选项目与学期写入。</p>
+          <p class="muted">提示：学生 ID 对应学生账号的 userId（管理员可在「角色管理」中查看）；批量导入按当前所选项目与学期处理。</p>
         </div>
       </div>
       <div class="el-card">

@@ -159,7 +159,7 @@ jsp/
 | P-12 组别管理页 | `/admin/events/:id/groups` | `admin/event/groups.jsp` | 管理员 |
 | P-13 报名审核页 | `/admin/registrations` | `admin/event/registrations.jsp` | 管理员 |
 | P-14 统计图表页 | `/admin/stats` | `admin/stats/stats.jsp` | 管理员 |
-| P-15 学生信息管理页 | `/admin/students` | `admin/student/students.jsp` | 管理员 |
+| P-15 角色管理页 | `/admin/roles` | `admin/student/roles.jsp` | 管理员 |
 | P-16 学院专业管理页 | `/admin/org` | `admin/student/org.jsp` | 管理员 |
 | P-17 跑步任务配置页 | `/admin/run/tasks` | `admin/run/tasks.jsp` | 管理员 |
 | P-18 打卡点与路线管理页 | `/admin/run/routes` | `admin/run/routes.jsp` | 管理员 |
@@ -206,7 +206,7 @@ jsp/
 
 | 页面 | 要点与注意事项 | 主要接口 |
 | --- | --- | --- |
-| P-15 学生信息管理 | 公共导入弹窗 `SL.openImportDialog`：先下载模板 → 上传 .xlsx → 展示回执（总数 / 成功 / 逐行失败原因）；筛选学院 → 专业 → 班级三级联动；启用 / 禁用二次确认 | students 系列 |
+| P-15 角色管理 | 账号表格按 学生 / 管理员 / 裁判录入员 角色标签展示；新增/编辑弹窗选择角色，学生角色必填学号、学院、专业、班级，其他角色选填；筛选角色/学院/专业；启用/禁用二次确认；不能禁用自己或降级最后一个管理员 | roles 系列 |
 | P-16 学院专业管理 | 两级联动表；已产生业务数据的学院 / 专业仅可停用（后端拒绝删除时展示原因） | colleges / majors |
 | P-17 跑步任务配置 | 表单：有效日期区间、要求次数、单次里程下限 / 上限、配速阈值；保存后启停用 | run/tasks |
 | P-18 打卡点与路线管理 | 路线下打卡点有序列表（上移下移排序）；经纬度输入校验；打卡点被记录引用时禁止删除 | run/routes, checkpoints |

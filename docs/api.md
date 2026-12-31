@@ -232,7 +232,17 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 | GET | `/api/admin/surveys` | 问卷管理列表（含 `questionCount`） |
 | GET | `/api/admin/surveys/{id}/stats` | 问卷统计（回收份数与每题选项分布） |
 
-## 学生与组织架构（管理端）
+## 角色管理与组织架构（管理端）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/admin/roles` | 角色账号列表（`keyword, role, status, collegeId, majorId`，分页）；返回 `role` 0 学生 / 1 管理员 / 2 裁判录入员 |
+| POST | `/api/admin/roles/save` | 新增/编辑账号；`{ id?, username, realName, role, gender?, studentNo?, collegeId?, majorId?, className?, phone? }`；学生角色必填学号/学院/专业/班级/手机号，其他角色选填；新增默认密码 `123456`；禁止修改当前登录账号角色、禁止使系统失去最后一个启用管理员 |
+| POST | `/api/admin/roles/status` | 启用/禁用账号 `{ id, status(0/1) }`；不能禁用当前登录账号或最后一个启用管理员 |
+
+原学生列表接口 `/api/admin/students` 保留兼容，不再作为后台页面入口。
+
+## 学生与组织架构（管理端，兼容接口）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
