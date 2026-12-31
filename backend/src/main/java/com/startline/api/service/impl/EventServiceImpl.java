@@ -86,8 +86,8 @@ public class EventServiceImpl implements EventService {
             throw ApiException.badRequest("报名截止时间必须晚于报名开始时间");
         }
         Date eventDate = DateTimeUtil.parseDate(body, "eventDate", "比赛日期", true);
-        if (!signEnd.toLocalDateTime().toLocalDate().isBefore(eventDate.toLocalDate())) {
-            throw ApiException.badRequest("报名截止时间必须早于比赛日期");
+        if (signEnd.toLocalDateTime().toLocalDate().isAfter(eventDate.toLocalDate())) {
+            throw ApiException.badRequest("报名截止时间不能晚于比赛日期");
         }
         Long id = Values.longVal(body, "id");
         if (id == null && eventDate.toLocalDate().isBefore(java.time.LocalDate.now())) {

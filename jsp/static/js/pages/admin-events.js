@@ -87,7 +87,7 @@
             const start = SL.fieldValue(formEl, 'signStart');
             const eventDate = SL.fieldValue(formEl, 'eventDate');
             if (value && start && new Date(value) <= new Date(start)) return '报名截止时间必须晚于报名开始时间';
-            if (value && eventDate && value.slice(0, 10) >= eventDate) return '报名截止时间必须早于比赛日期';
+            if (value && eventDate && value.slice(0, 10) > eventDate) return '报名截止时间不能晚于比赛日期';
             return '';
           }
         }
