@@ -86,13 +86,20 @@ public class EventServiceImpl implements EventService {
             throw ApiException.badRequest("报名截止时间必须晚于报名开始时间");
         }
         Date eventDate = DateTimeUtil.parseDate(body, "eventDate", "比赛日期", true);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        if (signStart.toLocalDateTime().toLocalDate().isBefore(today)) {
+            throw ApiException.badRequest("报名开始日期不能早于今天");
+        }
+        if (signEnd.toLocalDateTime().toLocalDate().isBefore(today)) {
+            throw ApiException.badRequest("报名截止日期不能早于今天");
+        }
+        if (eventDate.toLocalDate().isBefore(today)) {
+            throw ApiException.badRequest("比赛日期不能早于今天");
+        }
         if (signEnd.toLocalDateTime().toLocalDate().isAfter(eventDate.toLocalDate())) {
             throw ApiException.badRequest("报名截止时间不能晚于比赛日期");
         }
         Long id = Values.longVal(body, "id");
-        if (id == null && eventDate.toLocalDate().isBefore(java.time.LocalDate.now())) {
-            throw ApiException.badRequest("比赛日期不能早于今天");
-        }
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("name", name);

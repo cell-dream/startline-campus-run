@@ -65,7 +65,7 @@
         { required: true, message: '请选择比赛日期' },
         {
           validator: function (value) {
-            if (!form.id && value && value < today) return '比赛日期不能早于今天';
+            if (value && value < today) return '比赛日期不能早于今天';
             return '';
           }
         }
@@ -74,6 +74,7 @@
         { required: true, message: '请选择报名开始时间' },
         {
           validator: function (value) {
+            if (value && value.slice(0, 10) < today) return '报名开始日期不能早于今天';
             const end = SL.fieldValue(formEl, 'signEnd');
             if (value && end && new Date(end) <= new Date(value)) return '报名开始时间必须早于报名截止时间';
             return '';
@@ -84,6 +85,7 @@
         { required: true, message: '请选择报名截止时间' },
         {
           validator: function (value) {
+            if (value && value.slice(0, 10) < today) return '报名截止日期不能早于今天';
             const start = SL.fieldValue(formEl, 'signStart');
             const eventDate = SL.fieldValue(formEl, 'eventDate');
             if (value && start && new Date(value) <= new Date(start)) return '报名截止时间必须晚于报名开始时间';
