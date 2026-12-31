@@ -37,7 +37,7 @@
         { label: '组次', width: '110px', render: function (r, i) { return '<input class="el-input__inner el-input--small" type="number" min="1" data-idx="' + i + '" data-field="heat" value="' + SL.esc(r.heat === null || r.heat === undefined ? '' : r.heat) + '" style="width:110px" />'; } },
         { label: '道次', width: '110px', render: function (r, i) { return '<input class="el-input__inner el-input--small" type="number" min="1" data-idx="' + i + '" data-field="lane" value="' + SL.esc(r.lane === null || r.lane === undefined ? '' : r.lane) + '" style="width:110px" />'; } },
         { label: '场地', width: '150px', render: function (r, i) { return '<input class="el-input__inner el-input--small" data-idx="' + i + '" data-field="place" value="' + SL.esc(r.place || '') + '" style="width:150px" />'; } },
-        { label: '比赛时间', width: '220px', render: function (r, i) { return '<input class="el-input__inner el-input--small" type="datetime-local" step="1" data-idx="' + i + '" data-field="startTime" value="' + SL.esc(r.startTime || '') + '" style="width:220px" />'; } }
+        { label: '比赛时间', width: '220px', render: function (r, i) { return '<input class="el-input__inner el-input--small" type="datetime-local" step="1" data-idx="' + i + '" data-field="startTime" value="' + SL.esc(String(r.startTime || '').replace(' ', 'T').slice(0, 19)) + '" style="width:220px" />'; } }
       ]
     });
   }

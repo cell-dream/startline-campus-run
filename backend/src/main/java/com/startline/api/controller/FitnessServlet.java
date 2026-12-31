@@ -373,6 +373,10 @@ public class FitnessServlet extends BaseApiServlet {
                         failures.add(failure(i + 1, "原始成绩不是有效数字"));
                         continue;
                     }
+                    if (rawValue < 0) {
+                        failures.add(failure(i + 1, "原始成绩不能为负数"));
+                        continue;
+                    }
                     long userId = ((Number) student.get("id")).longValue();
                     Evaluation evaluation = evaluate(conn, toInt(student.get("gender")), projectId, rawValue);
                     upsertRecord(conn, userId, projectId, term, rawValue, evaluation, uid(req), today, batchNo);

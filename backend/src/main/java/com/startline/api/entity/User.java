@@ -26,6 +26,8 @@ public class User implements Serializable {
     private String avatar;
     private Integer role;
     private Integer status;
+    private String collegeName;
+    private String majorName;
     private String lastLoginTime;
     private String createTime;
 
@@ -46,6 +48,8 @@ public class User implements Serializable {
         view.put("avatar", avatar);
         view.put("role", role);
         view.put("status", status);
+        view.put("collegeName", collegeName);
+        view.put("majorName", majorName);
         return view;
     }
 
@@ -159,6 +163,22 @@ public class User implements Serializable {
 
     public void setStatus(Integer status) {
         this.status = status;
+    }
+
+    public String getCollegeName() {
+        return collegeName;
+    }
+
+    public void setCollegeName(String collegeName) {
+        this.collegeName = collegeName;
+    }
+
+    public String getMajorName() {
+        return majorName;
+    }
+
+    public void setMajorName(String majorName) {
+        this.majorName = majorName;
     }
 
     public String getLastLoginTime() {

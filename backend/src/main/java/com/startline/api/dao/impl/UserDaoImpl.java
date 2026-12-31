@@ -16,12 +16,15 @@ import java.sql.Statement;
 public class UserDaoImpl implements UserDao {
 
     private static final String SELECT_COLUMNS =
-            "SELECT id, username, password, salt, real_name, student_no, gender, college_id, major_id, "
-                    + "class_name, phone, avatar, role, status, last_login_time, create_time FROM t_user ";
+            "SELECT u.id, u.username, u.password, u.salt, u.real_name, u.student_no, u.gender, u.college_id, u.major_id, "
+                    + "u.class_name, u.phone, u.avatar, u.role, u.status, u.last_login_time, u.create_time, "
+                    + "c.name AS college_name, m.name AS major_name "
+                    + "FROM t_user u LEFT JOIN t_college c ON c.id = u.college_id "
+                    + "LEFT JOIN t_major m ON m.id = u.major_id ";
 
     private static final String SQL_FIND_BY_ACCOUNT =
-            SELECT_COLUMNS + "WHERE username = ? OR student_no = ? LIMIT 1";
-    private static final String SQL_FIND_BY_ID = SELECT_COLUMNS + "WHERE id = ? LIMIT 1";
+            SELECT_COLUMNS + "WHERE u.username = ? OR u.student_no = ? LIMIT 1";
+    private static final String SQL_FIND_BY_ID = SELECT_COLUMNS + "WHERE u.id = ? LIMIT 1";
     private static final String SQL_EXISTS_USERNAME =
             "SELECT 1 FROM t_user WHERE username = ? LIMIT 1";
     private static final String SQL_EXISTS_STUDENT_NO =
@@ -186,6 +189,8 @@ public class UserDaoImpl implements UserDao {
         user.setAvatar(rs.getString("avatar"));
         user.setRole(rs.getInt("role"));
         user.setStatus(rs.getInt("status"));
+        user.setCollegeName(rs.getString("college_name"));
+        user.setMajorName(rs.getString("major_name"));
         user.setLastLoginTime(rs.getString("last_login_time"));
         user.setCreateTime(rs.getString("create_time"));
         return user;

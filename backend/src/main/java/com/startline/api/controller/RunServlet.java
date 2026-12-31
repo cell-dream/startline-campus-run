@@ -357,14 +357,18 @@ public class RunServlet extends BaseApiServlet {
             if (currentStatus != 0) {
                 throw ApiException.conflict("只有待审核记录可以审核");
             }
+            int affected;
             if (pass) {
-                Sql.update(conn,
-                        "UPDATE t_run_record SET status=1, reject_reason=NULL, audit_by=?, audit_time=NOW() WHERE id=?",
-                        uid(req), id);
+                affected = Sql.update(conn,
+                        "UPDATE t_run_record SET status=1, reject_reason=NULL, audit_by=?, audit_time=NOW() "
+                                + "WHERE id=? AND status=0", uid(req), id);
             } else {
-                Sql.update(conn,
-                        "UPDATE t_run_record SET status=2, reject_reason=?, audit_by=?, audit_time=NOW() WHERE id=?",
-                        remark.trim(), uid(req), id);
+                affected = Sql.update(conn,
+                        "UPDATE t_run_record SET status=2, reject_reason=?, audit_by=?, audit_time=NOW() "
+                                + "WHERE id=? AND status=0", remark.trim(), uid(req), id);
+            }
+            if (affected == 0) {
+                throw ApiException.conflict("记录状态已变化，请刷新后重试");
             }
             ok(resp, Sql.one(conn,
                     "SELECT id, status, reject_reason AS rejectReason, audit_by AS auditBy, audit_time AS auditTime "
@@ -427,6 +431,13 @@ public class RunServlet extends BaseApiServlet {
                                 + "FROM t_run_anomaly WHERE id=? FOR UPDATE", id);
                 if (anomaly == null) {
                     throw ApiException.notFound("异常记录不存在");
+                }
+                int currentAnomalyStatus = toInt(anomaly.get("status"));
+                if (targetStatus == 1 && currentAnomalyStatus != 0) {
+                    throw ApiException.conflict("该异常已处理，请刷新后重试");
+                }
+                if (targetStatus == 2 && currentAnomalyStatus != 1) {
+                    throw ApiException.conflict("只有已判定无效的异常可以恢复待审核");
                 }
                 long recordId = ((Number) anomaly.get("recordId")).longValue();
                 if (targetStatus == 1) {
