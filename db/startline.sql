@@ -907,4 +907,53 @@ INSERT INTO t_event_group (event_id, name, distance_km, quota, signed_count, fee
 (16, '耐力项目专项组（中长跑）', 0.00, 100, 0, 0.00, 0, 1),
 (16, '力量与柔韧专项组（跳远/体前屈）', 0.00, 100, 0, 0.00, 0, 1);
 
+-- ================= 赛事中心扩充赛事的演示报名数据（供检录签到、报名审核演示） =================
+INSERT INTO t_registration (event_id, group_id, user_id, bib_no, emergency_name, emergency_phone, clothes_size, status, review_by, review_time, reject_reason, recheck_status, recheck_reason, create_time) VALUES
+(6, 21, 3, '2026009', '张建国', '13900139009', 'M', 1, 1, '2026-12-30 09:00:00', NULL, 1, NULL, '2026-12-29 10:00:00'),
+(6, 22, 4, '2026010', '李国庆', '13900139010', 'L', 1, 1, '2026-12-30 09:05:00', NULL, 1, NULL, '2026-12-29 10:10:00'),
+(6, 23, 5, '2026011', '王海', '13900139011', 'S', 1, 1, '2026-12-30 09:10:00', NULL, 1, NULL, '2026-12-29 10:20:00'),
+(6, 21, 6, '2026012', '赵山', '13900139012', 'XL', 0, NULL, NULL, NULL, 0, NULL, '2026-12-29 11:00:00'),
+(7, 25, 3, '2026013', '张建国', '13900139013', 'L', 1, 1, '2026-12-30 09:20:00', NULL, 1, NULL, '2026-12-29 12:00:00'),
+(7, 25, 4, '2026014', '李国庆', '13900139014', 'M', 1, 1, '2026-12-30 09:25:00', NULL, 1, NULL, '2026-12-29 12:10:00'),
+(7, 26, 5, '2026015', '王海', '13900139015', 'S', 1, 1, '2026-12-30 09:30:00', NULL, 1, NULL, '2026-12-29 12:20:00'),
+(7, 27, 6, '2026016', '赵山', '13900139016', 'L', 1, 1, '2026-12-30 09:35:00', NULL, 1, NULL, '2026-12-29 12:30:00'),
+(10, 37, 3, '2026017', '张建国', '13900139017', 'L', 1, 1, '2026-12-30 09:40:00', NULL, 1, NULL, '2026-12-29 13:00:00'),
+(10, 38, 5, '2026018', '王海', '13900139018', 'S', 1, 1, '2026-12-30 09:45:00', NULL, 1, NULL, '2026-12-29 13:10:00'),
+(11, 41, 4, '2026019', '李国庆', '13900139019', 'M', 1, 1, '2026-12-30 09:50:00', NULL, 1, NULL, '2026-12-29 14:00:00'),
+(11, 42, 5, '2026020', '王海', '13900139020', 'S', 1, 1, '2026-12-30 09:55:00', NULL, 1, NULL, '2026-12-29 14:10:00'),
+(12, 46, 4, '2026021', '李国庆', '13900139021', 'L', 1, 1, '2026-12-30 10:00:00', NULL, 1, NULL, '2026-12-29 15:00:00'),
+(12, 47, 5, '2026022', '王海', '13900139022', 'M', 1, 1, '2026-12-30 10:05:00', NULL, 1, NULL, '2026-12-29 15:10:00'),
+(14, 53, 6, '2026023', '赵山', '13900139023', 'XL', 1, 1, '2026-12-30 10:10:00', NULL, 1, NULL, '2026-12-29 16:00:00'),
+(14, 54, 5, '2026024', '王海', '13900139024', 'S', 1, 1, '2026-12-30 10:15:00', NULL, 1, NULL, '2026-12-29 16:10:00');
+
+UPDATE t_event_group SET signed_count = 1 WHERE id IN (21, 22, 23, 26, 27, 37, 38, 41, 42, 46, 47, 53, 54);
+UPDATE t_event_group SET signed_count = 2 WHERE id = 25;
+
+-- ================= 赛事中心扩充赛事的路跑成绩（与演示报名一一对应，含总排名与组别排名） =================
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 1090, 1080, 360, 1, 1, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026009';
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 2412, 2400, 300, 1, 2, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026010';
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 2652, 2640, 330, 1, 3, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026011';
+
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 1510, 1500, 300, 1, 1, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026013';
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 1630, 1620, 324, 1, 2, 2, 1, 2 FROM t_registration r WHERE r.bib_no = '2026014';
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 1750, 1740, 348, 1, 4, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026015';
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 1690, 1680, 336, 1, 3, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026016';
+
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 548, 540, 360, 1, 1, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026019';
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 608, 600, 400, 1, 2, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026020';
+
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 3012, 3000, 300, 1, 1, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026021';
+INSERT INTO t_result (registration_id, event_id, gun_time, chip_time, pace_seconds, status, rank_overall, rank_group, published, operator_id)
+SELECT r.id, r.event_id, 3312, 3300, 330, 1, 2, 1, 1, 2 FROM t_registration r WHERE r.bib_no = '2026022';
+
 -- 脚本执行完成
