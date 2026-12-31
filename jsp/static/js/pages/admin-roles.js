@@ -62,6 +62,11 @@
       row || {}
     );
     const isSelf = form.id !== null && currentUserId !== null && String(form.id) === String(currentUserId);
+    const isExistingAdmin = form.id !== null && Number(form.role) === 1;
+    const roleOptionsHtml = isExistingAdmin
+      ? '<option value="1" selected>管理员</option>'
+      : '<option value="0"' + (Number(form.role) === 0 ? ' selected' : '') + '>学生</option>' +
+        '<option value="2"' + (Number(form.role) === 2 ? ' selected' : '') + '>裁判/录入员</option>';
     const collegeOptions = colleges
       .map(function (c) {
         return '<option value="' + c.id + '"' + (Number(form.collegeId) === Number(c.id) ? ' selected' : '') + '>' + SL.esc(c.name) + '</option>';
@@ -78,14 +83,13 @@
       width: '560px',
       html:
         (form.id ? '' : '<p class="muted" style="margin-bottom:10px">新增账号默认初始密码为 123456，请提醒使用人登录后及时修改。</p>') +
+        (form.id ? '' : '<p class="muted" style="margin-bottom:10px">系统仅保留一个管理员账号，新增账号只能选择学生或裁判/录入员角色。</p>') +
         (isSelf ? '<p class="muted" style="margin-bottom:10px">当前登录账号不能修改自己的管理员角色或禁用自己。</p>' : '') +
         '<form class="el-form dialog-form" id="role-form">' +
         '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:80px">账号</label><div class="el-form-item__content"><div class="el-input"><input class="el-input__inner" name="username" placeholder="登录账号" value="' + SL.esc(form.username) + '" /></div></div></div>' +
         '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:80px">姓名</label><div class="el-form-item__content"><div class="el-input"><input class="el-input__inner" name="realName" placeholder="真实姓名" value="' + SL.esc(form.realName) + '" /></div></div></div>' +
         '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:80px">角色</label><div class="el-form-item__content"><select class="el-select" name="role"' + (isSelf ? ' disabled' : '') + '>' +
-        '<option value="0"' + (Number(form.role) === 0 ? ' selected' : '') + '>学生</option>' +
-        '<option value="1"' + (Number(form.role) === 1 ? ' selected' : '') + '>管理员</option>' +
-        '<option value="2"' + (Number(form.role) === 2 ? ' selected' : '') + '>裁判/录入员</option>' +
+        roleOptionsHtml +
         '</select></div></div>' +
         '<div class="el-form-item"><label class="el-form-item__label" style="width:80px">性别</label><div class="el-form-item__content"><select class="el-select" name="gender">' +
         '<option value="0"' + (Number(form.gender) === 0 ? ' selected' : '') + '>未知</option>' +

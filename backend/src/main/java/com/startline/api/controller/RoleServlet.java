@@ -136,6 +136,9 @@ public class RoleServlet extends BaseApiServlet {
         if (role < 0 || role > 2) {
             throw ApiException.badRequest("角色只允许学生 0、管理员 1、裁判/录入员 2");
         }
+        if (id == null && role == 1) {
+            throw ApiException.business("系统只保留一个管理员账号，不能新增管理员");
+        }
         Integer gender = Values.intVal(body, "gender");
         if (gender == null) {
             gender = role == 0 ? 1 : 0;
@@ -202,6 +205,9 @@ public class RoleServlet extends BaseApiServlet {
                     throw ApiException.business("不能修改当前登录账号的管理员角色");
                 }
                 int oldRole = toInt(existing.get("role"));
+                if (oldRole != 1 && role == 1) {
+                    throw ApiException.business("系统只保留一个管理员账号，不能将其他账号改为管理员");
+                }
                 if (oldRole == 1 && role != 1) {
                     ensureAnotherActiveAdmin(conn, id);
                 }
