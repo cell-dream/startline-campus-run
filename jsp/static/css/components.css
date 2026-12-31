@@ -567,6 +567,12 @@ select.el-input--small {
   border: 1px solid #ebeef5;
 }
 
+/* 操作列按钮组：统一轻微水平间距，保持对齐且不改变按钮尺寸 */
+.el-table td .el-button + .el-button,
+.el-table td .el-button + .muted {
+  margin-left: 6px;
+}
+
 .el-table th {
   font-weight: 600;
   color: #909399;
