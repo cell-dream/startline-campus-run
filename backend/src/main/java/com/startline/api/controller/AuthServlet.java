@@ -29,7 +29,7 @@ import java.util.Map;
  */
 @WebServlet(urlPatterns = {
         "/auth/public-key", "/auth/captcha", "/auth/login", "/auth/register",
-        "/auth/refresh", "/auth/logout", "/auth/me", "/auth/avatar"
+        "/auth/refresh", "/auth/logout", "/auth/me", "/auth/password", "/auth/avatar"
 })
 @MultipartConfig(maxFileSize = 2 * 1024 * 1024 + 1024, maxRequestSize = 3 * 1024 * 1024,
         fileSizeThreshold = 64 * 1024)
@@ -76,8 +76,30 @@ public class AuthServlet extends BaseApiServlet {
                 ok(resp, null);
             }
             case "/auth/me" -> {
-                requireMethod(method, "GET");
-                ok(resp, currentUser(req).toView());
+                if ("GET".equals(method)) {
+                    ok(resp, currentUser(req).toView());
+                } else if ("PUT".equals(method)) {
+                    User updated = userService.updateProfile(uid(req), body(req));
+                    HttpSession session = req.getSession(false);
+                    if (session != null) {
+                        session.setAttribute("loginUser", new LinkedHashMap<>(updated.toView()));
+                        session.setAttribute("loginUserId", updated.getId());
+                    }
+                    ok(resp, updated.toView());
+                } else {
+                    throw ApiException.badRequest("不支持的请求方法");
+                }
+            }
+            case "/auth/password" -> {
+                requireMethod(method, "PUT");
+                Map<String, Object> body = body(req);
+                userService.changePassword(uid(req), Values.str(body, "oldPassword"),
+                        Values.str(body, "newPassword"));
+                HttpSession session = req.getSession(false);
+                if (session != null) {
+                    session.invalidate();
+                }
+                ok(resp, null);
             }
             case "/auth/avatar" -> {
                 requireMethod(method, "POST");

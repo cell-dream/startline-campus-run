@@ -18,4 +18,10 @@ public interface UserDao {
     long insert(User user);
 
     void updateLastLogin(long id);
+
+    /** 修改当前用户可编辑资料（姓名、手机号、班级）。 */
+    void updateProfile(long id, String realName, String phone, String className);
+
+    /** 更新密码盐值与摘要。 */
+    void updatePassword(long id, String salt, String password);
 }

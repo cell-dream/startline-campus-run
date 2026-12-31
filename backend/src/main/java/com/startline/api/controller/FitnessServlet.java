@@ -266,16 +266,18 @@ public class FitnessServlet extends BaseApiServlet {
         require(term.length() <= 16, "学期格式不正确");
         Double rawValue = Values.doubleVal(body, "rawValue");
         require(rawValue != null, "请输入原始成绩");
+        require(rawValue >= 0, "原始成绩不能为负数");
         Date testDate = DateTimeUtil.parseDate(body, "testDate", "测试日期", false);
         if (testDate == null) {
             testDate = Date.valueOf(LocalDate.now());
         }
         try (Connection conn = DBUtil.getConnection()) {
             Map<String, Object> user = Sql.one(conn,
-                    "SELECT id, real_name AS realName, student_no AS studentNo, gender FROM t_user WHERE id=?", userId);
+                    "SELECT id, real_name AS realName, student_no AS studentNo, gender, role FROM t_user WHERE id=?", userId);
             if (user == null) {
                 throw ApiException.notFound("学生不存在");
             }
+            require(toInt(user.get("role")) == 0, "只能为学生账号录入体测成绩");
             Map<String, Object> project = Sql.one(conn,
                     "SELECT id, name, unit FROM t_fitness_project WHERE id=?", projectId);
             if (project == null) {

@@ -142,6 +142,54 @@ public class UserServiceImpl implements UserService {
         return userDao.findById(id);
     }
 
+    @Override
+    public User updateProfile(long userId, Map<String, Object> body) {
+        User user = userDao.findById(userId);
+        if (user == null) {
+            throw ApiException.notFound("用户不存在");
+        }
+        String realName = required(body, "realName", "请输入真实姓名").trim();
+        if (realName.length() > 32) {
+            throw ApiException.badRequest("真实姓名不能超过 32 个字符");
+        }
+        String phone = required(body, "phone", "请输入手机号").trim();
+        if (!PHONE.matcher(phone).matches()) {
+            throw ApiException.badRequest("手机号格式不正确");
+        }
+        String className = Values.str(body, "className");
+        className = className == null ? "" : className.trim();
+        if (className.length() > 32) {
+            throw ApiException.badRequest("班级名称不能超过 32 个字符");
+        }
+        userDao.updateProfile(userId, realName, phone, className.isEmpty() ? null : className);
+        return userDao.findById(userId);
+    }
+
+    @Override
+    public void changePassword(long userId, String oldPassword, String newPassword) {
+        if (oldPassword == null || oldPassword.isBlank()) {
+            throw ApiException.badRequest("请输入原密码");
+        }
+        if (newPassword == null || newPassword.isBlank()) {
+            throw ApiException.badRequest("请输入新密码");
+        }
+        if (newPassword.length() < 6 || newPassword.length() > 32) {
+            throw ApiException.badRequest("新密码长度为 6-32 位");
+        }
+        User user = userDao.findById(userId);
+        if (user == null) {
+            throw ApiException.notFound("用户不存在");
+        }
+        if (!PasswordUtil.matches(user.getSalt(), oldPassword, user.getPassword())) {
+            throw ApiException.business("原密码不正确");
+        }
+        if (oldPassword.equals(newPassword)) {
+            throw ApiException.badRequest("新密码不能与原密码相同");
+        }
+        String salt = PasswordUtil.newSalt();
+        userDao.updatePassword(userId, salt, PasswordUtil.hash(salt, newPassword));
+    }
+
     private static String required(Map<String, Object> body, String key, String message) {
         String value = Values.str(body, key);
         if (value == null || value.trim().isEmpty()) {

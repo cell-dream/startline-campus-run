@@ -12,4 +12,8 @@ public interface UserService {
     User login(String account, String password);
 
     User findById(long id);
+
+    User updateProfile(long userId, Map<String, Object> body);
+
+    void changePassword(long userId, String oldPassword, String newPassword);
 }

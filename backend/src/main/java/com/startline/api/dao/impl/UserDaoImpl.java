@@ -131,6 +131,43 @@ public class UserDaoImpl implements UserDao {
         }
     }
 
+    @Override
+    public void updateProfile(long id, String realName, String phone, String className) {
+        String sql = "UPDATE t_user SET real_name = ?, phone = ?, class_name = ? WHERE id = ?";
+        try (Connection conn = DBUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, realName);
+            ps.setString(2, phone);
+            if (className == null) {
+                ps.setNull(3, java.sql.Types.VARCHAR);
+            } else {
+                ps.setString(3, className);
+            }
+            ps.setLong(4, id);
+            if (ps.executeUpdate() == 0) {
+                throw new IllegalStateException("用户不存在");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("更新个人资料失败", e);
+        }
+    }
+
+    @Override
+    public void updatePassword(long id, String salt, String password) {
+        String sql = "UPDATE t_user SET salt = ?, password = ? WHERE id = ?";
+        try (Connection conn = DBUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, salt);
+            ps.setString(2, password);
+            ps.setLong(3, id);
+            if (ps.executeUpdate() == 0) {
+                throw new IllegalStateException("用户不存在");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("修改密码失败", e);
+        }
+    }
+
     private User mapRow(ResultSet rs) throws SQLException {
         User user = new User();
         user.setId(rs.getLong("id"));

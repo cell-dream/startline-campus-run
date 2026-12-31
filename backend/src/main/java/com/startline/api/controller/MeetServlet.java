@@ -243,9 +243,7 @@ public class MeetServlet extends BaseApiServlet {
                             + "FROM t_registration r JOIN t_user u ON u.id=r.user_id "
                             + "WHERE r.event_id=? AND r.status=1 ORDER BY u.id ASC", eventId);
             if (users.isEmpty()) {
-                users = Sql.query(conn,
-                        "SELECT id, real_name AS realName, student_no AS studentNo FROM t_user "
-                                + "WHERE role=0 AND status=1 ORDER BY id ASC LIMIT 30");
+                throw ApiException.business("暂无审核通过的报名，无法编排赛程");
             }
             String eventDate = event.get("eventDate") == null ? null : String.valueOf(event.get("eventDate")).substring(0, 10);
             conn.setAutoCommit(false);
@@ -325,7 +323,9 @@ public class MeetServlet extends BaseApiServlet {
                     payloadIds.add(id);
                 }
             }
+            int payloadRowIndex = 0;
             for (Map<String, Object> row : payload) {
+                int rowSeq = payloadRowIndex++;
                 Long id = Values.longVal(row, "id");
                 Long itemId = Values.longVal(row, "itemId");
                 if (itemId == null || itemId <= 0) {
@@ -353,14 +353,14 @@ public class MeetServlet extends BaseApiServlet {
                 }
                 if (userId != null && userId > 0 && !timeKey.isEmpty()) {
                     String uk = userId + "|" + timeKey;
-                    String owner = id == null ? "" : String.valueOf(id);
+                    String owner = id == null ? "new-" + rowSeq : String.valueOf(id);
                     if (userTime.containsKey(uk) && !userTime.get(uk).equals(owner)) {
                         errors.add("人员冲突：同一运动员在同一时间被安排多个项目");
                     }
                     userTime.put(uk, owner);
                 }
                 String lk = itemId + "|" + round + "|" + heat + "|" + lane;
-                String owner = id == null ? "" : String.valueOf(id);
+                String owner = id == null ? "new-" + rowSeq : String.valueOf(id);
                 if (lane > 0) {
                     if (laneKey.containsKey(lk) && !laneKey.get(lk).equals(owner)) {
                         errors.add("道次冲突：同一项目同一组次的道次重复");
@@ -729,25 +729,35 @@ public class MeetServlet extends BaseApiServlet {
             if (itemType == 1) {
                 cmp = cmp.reversed();
             }
-            Map<Integer, List<Map<String, Object>>> byHeat = new LinkedHashMap<>();
-            for (Map<String, Object> row : rows) {
-                int heat = toInt(row.get("heat"));
-                byHeat.computeIfAbsent(heat, k -> new ArrayList<>()).add(row);
-            }
             List<Map<String, Object>> selected = new ArrayList<>();
-            for (Map.Entry<Integer, List<Map<String, Object>>> entry : byHeat.entrySet()) {
-                List<Map<String, Object>> heatRows = entry.getValue();
-                heatRows.sort(cmp.thenComparing(m -> ((Number) m.get("id")).longValue()));
-                int limit = Math.min(topN, heatRows.size());
+            if (byBest) {
+                // 按最好成绩跨组取前 topN
+                rows.sort(cmp.thenComparing(m -> ((Number) m.get("id")).longValue()));
+                int limit = Math.min(topN, rows.size());
                 for (int i = 0; i < limit; i++) {
-                    Map<String, Object> row = heatRows.get(i);
-                    row.put("fromHeat", entry.getKey());
+                    Map<String, Object> row = rows.get(i);
+                    row.put("fromHeat", toInt(row.get("heat")));
                     row.put("advanceRank", i + 1);
                     selected.add(row);
                 }
-            }
-            if (byBest && selected.size() > topN && byHeat.size() == 1) {
-                selected = new ArrayList<>(selected.subList(0, Math.min(topN, selected.size())));
+            } else {
+                // 按各组名次取前 topN
+                Map<Integer, List<Map<String, Object>>> byHeat = new LinkedHashMap<>();
+                for (Map<String, Object> row : rows) {
+                    int heat = toInt(row.get("heat"));
+                    byHeat.computeIfAbsent(heat, k -> new ArrayList<>()).add(row);
+                }
+                for (Map.Entry<Integer, List<Map<String, Object>>> entry : byHeat.entrySet()) {
+                    List<Map<String, Object>> heatRows = entry.getValue();
+                    heatRows.sort(cmp.thenComparing(m -> ((Number) m.get("id")).longValue()));
+                    int limit = Math.min(topN, heatRows.size());
+                    for (int i = 0; i < limit; i++) {
+                        Map<String, Object> row = heatRows.get(i);
+                        row.put("fromHeat", entry.getKey());
+                        row.put("advanceRank", i + 1);
+                        selected.add(row);
+                    }
+                }
             }
             conn.setAutoCommit(false);
             try {
