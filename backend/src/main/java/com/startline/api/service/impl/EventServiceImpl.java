@@ -11,6 +11,7 @@ import com.startline.api.dao.impl.StatusLogDaoImpl;
 import com.startline.api.service.EventService;
 import com.startline.api.util.DBUtil;
 import com.startline.api.util.DateTimeUtil;
+import com.startline.api.util.Sql;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -157,6 +158,11 @@ public class EventServiceImpl implements EventService {
                         String.valueOf(row.get("eventDate")).substring(0, 10));
                 if (eventDate.isBefore(java.time.LocalDate.now())) {
                     throw ApiException.business("比赛日期已过，不能发布赛事");
+                }
+                long enabledGroups = Sql.count(conn,
+                        "SELECT COUNT(*) FROM t_event_group WHERE event_id = ? AND status = 1", id);
+                if (enabledGroups == 0) {
+                    throw ApiException.business("请先配置至少一个启用的报名组别后再发布赛事");
                 }
             }
             if (eventDao.updateStatus(conn, id, from, status) == 0) {
