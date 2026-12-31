@@ -11,7 +11,7 @@
     <section class="page">
       <div class="page-header">
         <h2 class="page-title">学院专业管理</h2>
-        <span class="page-sub">两级组织架构：学院 → 专业；已产生业务数据时仅可停用</span>
+        <span class="page-sub">两级组织架构：学院 → 专业；无业务引用可删除，已产生业务数据时仅可停用</span>
       </div>
       <div class="el-row" style="gap:16px 0">
         <div class="el-col el-col--lg-11">
@@ -42,6 +42,6 @@
   <script>window.STARTLINE = ${empty requestScope.bootstrapJson ? '{}' : requestScope.bootstrapJson};</script>
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
   <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261231b"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/admin-org.js?v=20261229a"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/admin-org.js?v=20261231a"></script>
 </body>
 </html>

@@ -23,12 +23,13 @@
         { label: '代码', key: 'code', width: '80px' },
         { label: '状态', width: '80px', render: function (r) { return SL.statusTag('groupStatus', r.status); } },
         {
-          label: '操作', width: '170px',
+          label: '操作', width: '240px',
           render: function (r) {
             const enabled = Number(r.status) === 1;
             return (
               '<button type="button" class="el-button el-button--primary el-button--small is-plain" data-edit-college="' + SL.esc(r.id) + '">编辑</button>' +
-              '<button type="button" class="el-button el-button--' + (enabled ? 'danger' : 'success') + ' el-button--small is-plain" data-toggle-college="' + SL.esc(r.id) + '">' + (enabled ? '停用' : '启用') + '</button>'
+              '<button type="button" class="el-button el-button--' + (enabled ? 'danger' : 'success') + ' el-button--small is-plain" data-toggle-college="' + SL.esc(r.id) + '">' + (enabled ? '停用' : '启用') + '</button>' +
+              '<button type="button" class="el-button el-button--danger el-button--small" data-delete-college="' + SL.esc(r.id) + '">删除</button>'
             );
           }
         }
@@ -46,12 +47,13 @@
         { label: '所属学院', width: '110px', render: function (r) { return SL.esc(r.collegeName || '—'); } },
         { label: '状态', width: '80px', render: function (r) { return SL.statusTag('groupStatus', r.status); } },
         {
-          label: '操作', width: '170px',
+          label: '操作', width: '240px',
           render: function (r) {
             const enabled = Number(r.status) === 1;
             return (
               '<button type="button" class="el-button el-button--primary el-button--small is-plain" data-edit-major="' + SL.esc(r.id) + '">编辑</button>' +
-              '<button type="button" class="el-button el-button--' + (enabled ? 'danger' : 'success') + ' el-button--small is-plain" data-toggle-major="' + SL.esc(r.id) + '">' + (enabled ? '停用' : '启用') + '</button>'
+              '<button type="button" class="el-button el-button--' + (enabled ? 'danger' : 'success') + ' el-button--small is-plain" data-toggle-major="' + SL.esc(r.id) + '">' + (enabled ? '停用' : '启用') + '</button>' +
+              '<button type="button" class="el-button el-button--danger el-button--small" data-delete-major="' + SL.esc(r.id) + '">删除</button>'
             );
           }
         }
@@ -74,6 +76,9 @@
     } catch (e) {
       colleges = [];
     } finally {
+      if (selectedCollegeId && !colleges.some(function (c) { return String(c.id) === String(selectedCollegeId); })) {
+        selectedCollegeId = '';
+      }
       loadingColleges = false;
       renderColleges();
       refreshFilterOptions();
@@ -183,6 +188,18 @@
         SL.toast(enabled ? '学院已停用' : '学院已启用', 'success');
         await loadColleges();
       });
+      return;
+    }
+    const deleteBtn = event.target.closest('[data-delete-college]');
+    if (deleteBtn) {
+      const row = colleges.find(function (c) { return String(c.id) === deleteBtn.getAttribute('data-delete-college'); });
+      if (!row) return;
+      SL.confirmAction('确定删除学院「' + row.name + '」吗？存在专业、账号或公告引用时将无法删除。', async function () {
+        await SL.api.post('/admin/colleges/delete', { id: row.id });
+        SL.toast('学院已删除', 'success');
+        await loadColleges();
+        await loadMajors();
+      });
     }
   });
 
@@ -202,6 +219,17 @@
         const payload = Object.assign({}, row, { status: enabled ? 0 : 1 });
         await SL.api.post('/admin/majors/save', payload);
         SL.toast(enabled ? '专业已停用' : '专业已启用', 'success');
+        await loadMajors();
+      });
+      return;
+    }
+    const deleteBtn = event.target.closest('[data-delete-major]');
+    if (deleteBtn) {
+      const row = majors.find(function (m) { return String(m.id) === deleteBtn.getAttribute('data-delete-major'); });
+      if (!row) return;
+      SL.confirmAction('确定删除专业「' + row.name + '」吗？存在账号引用时将无法删除。', async function () {
+        await SL.api.post('/admin/majors/delete', { id: row.id });
+        SL.toast('专业已删除', 'success');
         await loadMajors();
       });
     }

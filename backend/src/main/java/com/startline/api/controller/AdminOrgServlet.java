@@ -19,7 +19,10 @@ import java.util.List;
 import java.util.Map;
 
 /** 学院 / 专业管理接口：供学生管理页面的下拉和学院专业页使用。 */
-@WebServlet(urlPatterns = {"/admin/colleges", "/admin/colleges/save", "/admin/majors", "/admin/majors/save"})
+@WebServlet(urlPatterns = {
+        "/admin/colleges", "/admin/colleges/save", "/admin/colleges/delete",
+        "/admin/majors", "/admin/majors/save", "/admin/majors/delete"
+})
 public class AdminOrgServlet extends BaseApiServlet {
 
     private static final String COLLEGE_SELECT = "SELECT id, name, code, status, create_time AS createTime, "
@@ -43,6 +46,11 @@ public class AdminOrgServlet extends BaseApiServlet {
                 requirePost(method);
                 ok(resp, saveCollege(body(req)));
             }
+            case "/admin/colleges/delete" -> {
+                requirePost(method);
+                deleteCollege(body(req));
+                ok(resp, null);
+            }
             case "/admin/majors" -> {
                 requireGet(method);
                 listMajors(req, resp);
@@ -50,6 +58,11 @@ public class AdminOrgServlet extends BaseApiServlet {
             case "/admin/majors/save" -> {
                 requirePost(method);
                 ok(resp, saveMajor(body(req)));
+            }
+            case "/admin/majors/delete" -> {
+                requirePost(method);
+                deleteMajor(body(req));
+                ok(resp, null);
             }
             default -> throw ApiException.notFound("接口不存在");
         }
@@ -203,6 +216,48 @@ public class AdminOrgServlet extends BaseApiServlet {
                 throw ApiException.business("专业名称或代码已存在");
             }
             throw new RuntimeException("保存专业失败", e);
+        }
+    }
+
+    private void deleteMajor(Map<String, Object> body) {
+        Long id = Values.longVal(body, "id");
+        if (id == null || id <= 0) {
+            throw ApiException.badRequest("专业 ID 不合法");
+        }
+        try (Connection conn = DBUtil.getConnection()) {
+            if (Sql.count(conn, "SELECT COUNT(*) FROM t_major WHERE id = ?", id) == 0) {
+                throw ApiException.notFound("专业不存在");
+            }
+            long users = Sql.count(conn, "SELECT COUNT(*) FROM t_user WHERE major_id = ?", id);
+            if (users > 0) {
+                throw ApiException.business("该专业下存在 " + users + " 个账号，不能删除，请改为停用");
+            }
+            Sql.update(conn, "DELETE FROM t_major WHERE id = ?", id);
+        } catch (SQLException e) {
+            throw new RuntimeException("删除专业失败", e);
+        }
+    }
+
+    private void deleteCollege(Map<String, Object> body) {
+        Long id = Values.longVal(body, "id");
+        if (id == null || id <= 0) {
+            throw ApiException.badRequest("学院 ID 不合法");
+        }
+        try (Connection conn = DBUtil.getConnection()) {
+            if (Sql.count(conn, "SELECT COUNT(*) FROM t_college WHERE id = ?", id) == 0) {
+                throw ApiException.notFound("学院不存在");
+            }
+            long majors = Sql.count(conn, "SELECT COUNT(*) FROM t_major WHERE college_id = ?", id);
+            if (majors > 0) {
+                throw ApiException.business("该学院下存在 " + majors + " 个专业，请先删除专业或改为停用");
+            }
+            long users = Sql.count(conn, "SELECT COUNT(*) FROM t_user WHERE college_id = ?", id);
+            if (users > 0) {
+                throw ApiException.business("该学院下存在 " + users + " 个账号，不能删除，请改为停用");
+            }
+            Sql.update(conn, "DELETE FROM t_college WHERE id = ?", id);
+        } catch (SQLException e) {
+            throw new RuntimeException("删除学院失败", e);
         }
     }
 

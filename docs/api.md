@@ -262,10 +262,12 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 | POST | `/api/admin/students/status` | 启用/禁用学生账号 `{ id, status(0/1) }` |
 | POST | `/api/admin/students/import` | 批量导入学生（`multipart/form-data`，字段 `file`；表头：学号/姓名/性别/学院/专业/班级/手机号/账号，支持 xlsx/csv），返回 `{ total, success, failures: [{ row, reason }] }` |
 | GET | `/api/admin/students/import/template` | 下载导入模板（blob，xlsx） |
-| GET | `/api/admin/colleges` | 学院列表（分页，`keyword`） |
-| POST | `/api/admin/colleges/save` | 新增/编辑学院（`name, code, status`） |
-| GET | `/api/admin/majors` | 专业列表（支持 `collegeId, keyword`） |
-| POST | `/api/admin/majors/save` | 新增/编辑专业（`collegeId, name, code, status`） |
+| GET | `/api/admin/colleges` | 学院列表（分页/全部，支持 `keyword`） |
+| POST | `/api/admin/colleges/save` | 新增/编辑学院 `{ id?, name, code, status }` |
+| POST | `/api/admin/colleges/delete` | 删除学院 `{ id }`；学院下存在专业、账号或被公告范围引用时返回 2001，请改为停用 |
+| GET | `/api/admin/majors` | 专业列表（支持 `collegeId`、`keyword`） |
+| POST | `/api/admin/majors/save` | 新增/编辑专业 `{ id?, collegeId, name, code, status }` |
+| POST | `/api/admin/majors/delete` | 删除专业 `{ id }`；专业下存在账号时返回 2001，请改为停用 |
 
 ## 数据统计
 
