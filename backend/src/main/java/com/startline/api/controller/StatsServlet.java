@@ -79,7 +79,7 @@ public class StatsServlet extends BaseApiServlet {
             }
             case "registrationStatus" -> {
                 sql = "SELECT CASE r.status WHEN 0 THEN '待审核' WHEN 1 THEN '已通过' WHEN 2 THEN '已驳回' "
-                        + "WHEN 3 THEN '已退赛' ELSE '其他' END AS name, COUNT(*) AS value "
+                        + "WHEN 3 THEN '已退赛' WHEN 4 THEN '取消待审核' ELSE '其他' END AS name, COUNT(*) AS value "
                         + "FROM t_registration r "
                         + (eventId == null ? "GROUP BY r.status ORDER BY r.status ASC"
                         : "WHERE r.event_id = ? GROUP BY r.status ORDER BY r.status ASC");

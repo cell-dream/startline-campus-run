@@ -67,6 +67,9 @@ public class CheckinServiceImpl implements CheckinService {
             if (registrationStatus == 3) {
                 throw ApiException.business("该报名已取消，不能签到");
             }
+            if (registrationStatus == 4) {
+                throw ApiException.business("该报名正在申请取消，暂不能签到");
+            }
             if (registrationStatus != 1) {
                 throw ApiException.business("该报名未审核通过，不能签到");
             }

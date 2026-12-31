@@ -73,7 +73,7 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 - 角色 `role`：`0` 学生、`1` 赛事管理员、`2` 裁判/检录员
 - 赛事类型 `event.type`：`1` 路跑赛事、`2` 运动会、`3` 阳光长跑、`4` 体测活动
 - 赛事状态 `event.status`：`0` 草稿、`1` 已发布、`2` 已结束、`3` 已下架
-- 报名状态 `registration.status`：`0` 待审核、`1` 已通过、`2` 已驳回、`3` 已退赛/已取消
+- 报名状态 `registration.status`：`0` 待审核、`1` 已通过、`2` 已驳回、`3` 已退赛/已取消、`4` 取消待审核
 - 复核状态 `registration.recheckStatus`：`0` 未复核、`1` 通过、`2` 不通过（`recheckReason` 为原因）
 - 检录状态 `checkin.status`：`0` 未签到、`1` 已签到；检录名单同时返回 `registrationStatus` 与 `checkinStatus`
 - 路跑成绩状态 `result.status`：`0` 未完赛、`1` 完赛、`2` 弃赛/未出发
@@ -90,7 +90,7 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 
 后端 `BizStatus` 统一维护状态枚举与合法流转路径，非法跳转一律返回 `2002` 并提示「非法状态跳转：…不能从「X」变更为「Y」」：
 
-- 报名 `REGISTRATION`：新建 → `0` 待审核；`0` → `1` 已通过 / `2` 已驳回 / `3` 已退赛；`1` → `3` 已退赛（已检录或已有成绩时禁止取消）；`3` → `0` 待审核（重新提交）。
+- 报名 `REGISTRATION`：新建 → `0` 待审核；`0` → `1` 已通过 / `2` 已驳回 / `4` 取消待审核；`1` → `2` 已驳回（批量复核不通过）/ `4` 取消待审核（已检录或已有成绩时禁止申请取消）；`4` → `3` 已退赛（管理员同意取消） / `1` 已通过或 `0` 待审核（管理员驳回取消，恢复申请前状态）；`2` 已驳回、`3` 已取消 → `0` 待审核（重新提交）。
 - 赛事 `EVENT`：新建 → `0` 草稿；`0` → `1` 已发布 / `3` 已下架；`1` → `2` 已结束 / `3` 已下架；已结束或已下架不可回退。
 - 检录 `CHECKIN`：新建或 `0` 未签到 → `1` 已签到。
 - 成绩 `RESULT`：新建或 `0` 未完赛 → `1` 完赛 / `2` 弃赛；`1` 与 `2` 之间允许修改后重算排名。
@@ -139,13 +139,14 @@ JSP 页面与 JSON 接口部署在同一个 war 内（Context Path `/api`），�
 | --- | --- | --- |
 | POST | `/api/registrations` | 提交报名。请求 `{ eventId, groupId, emergencyName, emergencyPhone, clothesSize }`；校验赛事已发布、报名时间窗口、组别启用、性别限制、名额、重复报名（2002）；成功返回报名信息（含 `bibNo`、`registrationId`） |
 | GET | `/api/registrations/my` | 我的报名（分页，支持 `status`），返回报名视图与赛事/组别名称 |
-| POST | `/api/registrations/{id}/cancel` | 取消报名（仅待审核/已通过可取消，已检录或已有成绩禁止取消，释放名额并写状态日志） |
+| POST | `/api/registrations/{id}/cancel` | 学生申请取消报名，请求 `{ reason }`（原因必填、≤200 字）；仅待审核/已通过可申请，已检录或已有成绩禁止申请；申请后状态变 `4` 取消待审核，不立即释放名额，写状态日志；审核通过后才变 `3` 并释放名额 |
 | GET | `/api/registrations/{id}` | 报名详情＋状态变更时间线，返回 `{ registration, logs }`（仅本人） |
 | GET | `/api/admin/registrations` | 报名审核列表（分页，支持 `eventId, groupId, status, keyword`） |
 | GET | `/api/admin/registrations/{id}` | 管理员报名详情＋状态变更时间线，返回 `{ registration, logs }` |
-| POST | `/api/admin/registrations/{id}/review` | 审核 `{ pass, remark }`；驳回必填 `remark`；通过后返回 `{ registration, recheck: { passed, reason }, passed, reason }`；非法跳转返回 `2002` |
-| POST | `/api/admin/registrations/recheck` | 按赛事复核已通过报名 `{ eventId }`，返回 `{ total, passed, failed }` |
-| GET | `/api/status-logs?bizType=&bizId=` | 状态变更记录时间线，`bizType` 为 `REGISTRATION / EVENT / CHECKIN / RESULT`，每条含 `fromLabel / toLabel / operatorName / reason / operateTime`；学生仅可查本人记录，裁判可查检录与成绩记录，管理员可查全部 |
+| POST | `/api/admin/registrations/{id}/review` | 审核 `{ pass, remark }`；驳回必填 `remark`；通过后返回 `{ registration, recheck: { passed, reason }, passed, reason }`；非法跳转返回 `2002`；状态 `4` 的取消申请需走取消审核接口 |
+| POST | `/api/admin/registrations/{id}/cancel-review` | 审核取消申请 `{ pass, remark }`；`pass=true` 同意取消（状态 `4→3` 并释放名额）；`pass=false` 驳回取消（`remark` 必填，状态恢复到申请前 `0/1`）；写状态日志 |
+| GET | `/api/status-logs?bizType=&bizId=` | 状态变更记录时间线，`bizType` 为 `REGISTRATION / EVENT / CHECKIN / RESULT`，每条含 `fromLabel / toLabel / operatorName / reason / operateTime`；学生可查本人报名及其检录/成绩日志（无对应记录时返回空列表），裁判可查检录与成绩记录，管理员可查全部 |
+| POST | `/api/admin/registrations/recheck` | 按赛事复核已通过报名 `{ eventId }`，返回 `{ total, passed, failed }`；报名审核页选择赛事后按钮才可点击，选择赛事即自动按该赛事筛选；结果提示共/通过/不通过条数 |
 
 ## 检录与成绩
 

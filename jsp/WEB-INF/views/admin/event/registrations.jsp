@@ -11,7 +11,7 @@
     <section class="page">
       <div class="page-header">
         <h2 class="page-title">报名审核</h2>
-        <button type="button" class="el-button el-button--warning is-plain" id="btn-recheck">批量资格复核</button>
+        <button type="button" class="el-button el-button--warning is-plain" id="btn-recheck" disabled>批量资格复核</button>
       </div>
       <div class="el-card">
         <div class="el-card__body">
@@ -31,7 +31,7 @@
   <%@ include file="/WEB-INF/views/common/toast.jspf" %>
   <script>window.STARTLINE = ${empty requestScope.bootstrapJson ? '{}' : requestScope.bootstrapJson};</script>
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/admin-registrations.js?v=20261229a"></script>
+  <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261231a"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/admin-registrations.js?v=20261231a"></script>
 </body>
 </html>

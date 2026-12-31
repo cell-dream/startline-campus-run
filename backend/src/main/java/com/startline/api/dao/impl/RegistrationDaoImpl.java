@@ -23,6 +23,8 @@ public class RegistrationDaoImpl implements RegistrationDao {
                     + "r.clothes_size AS clothesSize, r.status, r.review_by AS reviewBy, rv.real_name AS reviewerName, "
                     + "r.review_time AS reviewTime, r.reject_reason AS rejectReason, "
                     + "r.recheck_status AS recheckStatus, r.recheck_reason AS recheckReason, "
+                    + "r.cancel_reason AS cancelReason, r.cancel_apply_time AS cancelApplyTime, "
+                    + "r.cancel_prev_status AS cancelPrevStatus, "
                     + "r.create_time AS createTime, r.update_time AS updateTime "
                     + "FROM t_registration r "
                     + "JOIN t_event e ON e.id = r.event_id "
@@ -38,7 +40,9 @@ public class RegistrationDaoImpl implements RegistrationDao {
                     + "r.emergency_name AS emergencyName, r.emergency_phone AS emergencyPhone, "
                     + "r.clothes_size AS clothesSize, r.status, r.review_time AS reviewTime, "
                     + "r.reject_reason AS rejectReason, r.recheck_status AS recheckStatus, "
-                    + "r.recheck_reason AS recheckReason, r.create_time AS createTime "
+                    + "r.recheck_reason AS recheckReason, r.cancel_reason AS cancelReason, "
+                    + "r.cancel_apply_time AS cancelApplyTime, r.cancel_prev_status AS cancelPrevStatus, "
+                    + "r.create_time AS createTime "
                     + "FROM t_registration r JOIN t_event e ON e.id = r.event_id "
                     + "JOIN t_event_group g ON g.id = r.group_id ";
 
@@ -50,6 +54,8 @@ public class RegistrationDaoImpl implements RegistrationDao {
                     + "r.clothes_size AS clothesSize, r.status, r.review_by AS reviewBy, rv.real_name AS reviewerName, "
                     + "r.review_time AS reviewTime, r.reject_reason AS rejectReason, "
                     + "r.recheck_status AS recheckStatus, r.recheck_reason AS recheckReason, "
+                    + "r.cancel_reason AS cancelReason, r.cancel_apply_time AS cancelApplyTime, "
+                    + "r.cancel_prev_status AS cancelPrevStatus, "
                     + "r.create_time AS createTime "
                     + "FROM t_registration r JOIN t_event e ON e.id = r.event_id "
                     + "JOIN t_event_group g ON g.id = r.group_id JOIN t_user u ON u.id = r.user_id "
@@ -146,7 +152,8 @@ public class RegistrationDaoImpl implements RegistrationDao {
     public void resubmit(Connection conn, long id, Map<String, Object> data) {
         String sql = "UPDATE t_registration SET group_id = ?, emergency_name = ?, emergency_phone = ?, clothes_size = ?, "
                 + "status = 0, review_by = NULL, review_time = NULL, reject_reason = NULL, "
-                + "recheck_status = 0, recheck_reason = NULL, create_time = NOW() WHERE id = ? AND status = 3";
+                + "recheck_status = 0, recheck_reason = NULL, cancel_reason = NULL, cancel_apply_time = NULL, "
+                + "cancel_prev_status = NULL, create_time = NOW() WHERE id = ? AND status IN (2, 3)";
         try {
             int updated = Sql.update(conn, sql, Values.longVal(data, "groupId"), Values.str(data, "emergencyName"),
                     Values.str(data, "emergencyPhone"), Values.str(data, "clothesSize"), id);
@@ -195,11 +202,44 @@ public class RegistrationDaoImpl implements RegistrationDao {
     }
 
     @Override
-    public int cancel(Connection conn, long registrationId) {
+    public Map<String, Object> findCancelForUpdate(Connection conn, long registrationId) {
         try {
-            return Sql.update(conn, "UPDATE t_registration SET status = 3 WHERE id = ? AND status IN (0, 1)", registrationId);
+            return Sql.one(conn, "SELECT id, event_id AS eventId, group_id AS groupId, user_id AS userId, "
+                    + "bib_no AS bibNo, status, cancel_prev_status AS cancelPrevStatus, cancel_reason AS cancelReason "
+                    + "FROM t_registration WHERE id = ? FOR UPDATE", registrationId);
         } catch (SQLException e) {
-            throw new RuntimeException("取消报名失败", e);
+            throw new RuntimeException("查询取消申请记录失败", e);
+        }
+    }
+
+    @Override
+    public int applyCancel(Connection conn, long id, long userId, int expectedStatus, String reason) {
+        try {
+            return Sql.update(conn, "UPDATE t_registration SET status = 4, cancel_reason = ?, "
+                            + "cancel_apply_time = NOW(), cancel_prev_status = ? "
+                            + "WHERE id = ? AND user_id = ? AND status = ?",
+                    reason, expectedStatus, id, userId, expectedStatus);
+        } catch (SQLException e) {
+            throw new RuntimeException("提交取消报名申请失败", e);
+        }
+    }
+
+    @Override
+    public int approveCancel(Connection conn, long id) {
+        try {
+            return Sql.update(conn, "UPDATE t_registration SET status = 3 WHERE id = ? AND status = 4", id);
+        } catch (SQLException e) {
+            throw new RuntimeException("同意取消报名失败", e);
+        }
+    }
+
+    @Override
+    public int rejectCancel(Connection conn, long id, int restoredStatus) {
+        try {
+            return Sql.update(conn, "UPDATE t_registration SET status = ? WHERE id = ? AND status = 4",
+                    restoredStatus, id);
+        } catch (SQLException e) {
+            throw new RuntimeException("驳回取消报名失败", e);
         }
     }
 

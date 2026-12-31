@@ -12,7 +12,9 @@ public interface RegistrationService {
 
     Map<String, Object> my(long userId, int page, int size, Integer status, String keyword);
 
-    Map<String, Object> cancel(long userId, long registrationId);
+    Map<String, Object> cancel(long userId, long registrationId, String reason);
+
+    Map<String, Object> reviewCancel(long adminId, long registrationId, Boolean pass, String remark);
 
     Map<String, Object> adminPage(Long eventId, Long groupId, Integer status, String keyword, int page, int size);
 

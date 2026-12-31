@@ -102,10 +102,11 @@
       footerHtml:
         '<button type="button" class="el-button" data-dialog-close>取消</button>' +
         '<button type="button" class="el-button el-button--primary" id="btn-save-event">' + (isNew ? '保存草稿' : '保存') + '</button>' +
-        (canPublish ? '<button type="button" class="el-button el-button--success" id="btn-publish-event">保存并发布</button>' : '')
+        (canPublish ? '<button type="button" class="el-button el-button--success" id="btn-publish-event" disabled>保存并发布</button>' : '')
     });
     const formEl = dlg.body.querySelector('#event-form');
     const groupRowsEl = dlg.body.querySelector('#event-group-rows');
+    let saving = false;
     const validator = SL.bindForm(formEl, {
       name: [{ required: true, message: '请输入赛事名称' }],
       type: [{ required: true, message: '请选择赛事类型' }],
@@ -147,13 +148,19 @@
 
     dlg.body.querySelector('#btn-add-group').addEventListener('click', function () {
       groupRowsEl.insertAdjacentHTML('beforeend', groupRowHtml(null));
+      updatePublishButton();
     });
     groupRowsEl.addEventListener('click', function (event) {
       const removeBtn = event.target.closest('[data-remove-group]');
       if (!removeBtn) return;
       const rowEl = removeBtn.closest('.event-group-row');
       if (rowEl) rowEl.remove();
+      updatePublishButton();
     });
+    groupRowsEl.addEventListener('input', updatePublishButton);
+    groupRowsEl.addEventListener('change', updatePublishButton);
+    formEl.addEventListener('input', updatePublishButton);
+    formEl.addEventListener('change', updatePublishButton);
 
     function collectGroups() {
       const rowEls = Array.from(groupRowsEl.querySelectorAll('.event-group-row'));
@@ -195,7 +202,31 @@
       });
     }
 
-    let saving = false;
+    function publishReady() {
+      const name = String(SL.fieldValue(formEl, 'name') || '').trim();
+      const location = String(SL.fieldValue(formEl, 'location') || '').trim();
+      const eventDate = String(SL.fieldValue(formEl, 'eventDate') || '');
+      const signStart = String(SL.fieldValue(formEl, 'signStart') || '');
+      const signEnd = String(SL.fieldValue(formEl, 'signEnd') || '');
+      if (!name || !location || !eventDate || !signStart || !signEnd) return false;
+      if (eventDate < today || signStart.slice(0, 10) < today || signEnd.slice(0, 10) < today) return false;
+      if (!(new Date(signEnd) > new Date(signStart))) return false;
+      if (signEnd.slice(0, 10) > eventDate) return false;
+      try {
+        collectGroups();
+      } catch (e) {
+        return false;
+      }
+      return true;
+    }
+
+    function updatePublishButton() {
+      const publishBtn = dlg.footer.querySelector('#btn-publish-event');
+      if (!publishBtn) return;
+      publishBtn.disabled = saving || !publishReady();
+    }
+    updatePublishButton();
+
     async function submitEvent(publish) {
       if (saving) return;
       if (!validator.validate()) return;
@@ -221,6 +252,7 @@
       const saveBtn = dlg.footer.querySelector('#btn-save-event');
       const publishBtn = dlg.footer.querySelector('#btn-publish-event');
       [saveBtn, publishBtn].forEach(function (btn) { if (btn) btn.disabled = true; });
+      // 发布按钮在保存/发布过程中保持禁用，完成后按规则重新计算状态
       try {
         const saved = await SL.api.post('/admin/events/save', payload);
         const eventId = (saved && saved.id) || form.id;
@@ -254,7 +286,8 @@
         /* 统一错误提示；如赛事已保存，再次点击会继续更新而不是重复创建 */
       } finally {
         saving = false;
-        [saveBtn, publishBtn].forEach(function (btn) { if (btn) btn.disabled = false; });
+        if (saveBtn) saveBtn.disabled = false;
+        updatePublishButton();
       }
     }
 

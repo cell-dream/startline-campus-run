@@ -17,12 +17,13 @@ public final class BizStatus {
     public static final String CHECKIN = "CHECKIN";
     public static final String RESULT = "RESULT";
 
-    /** 报名状态：0待审核 1已通过 2已驳回 3已退赛/已取消 */
+    /** 报名状态：0待审核 1已通过 2已驳回 3已退赛/已取消 4取消待审核 */
     public enum Registration implements Labelled {
         PENDING(0, "待审核"),
         APPROVED(1, "已通过"),
         REJECTED(2, "已驳回"),
-        CANCELLED(3, "已退赛");
+        CANCELLED(3, "已退赛"),
+        CANCEL_PENDING(4, "取消待审核");
 
         private final int value;
         private final String label;
@@ -116,8 +117,12 @@ public final class BizStatus {
     static {
         register(REGISTRATION, null, Registration.PENDING.value());
         register(REGISTRATION, Registration.PENDING.value(), Registration.APPROVED.value(),
-                Registration.REJECTED.value(), Registration.CANCELLED.value());
-        register(REGISTRATION, Registration.APPROVED.value(), Registration.CANCELLED.value());
+                Registration.REJECTED.value(), Registration.CANCEL_PENDING.value());
+        register(REGISTRATION, Registration.APPROVED.value(), Registration.REJECTED.value(),
+                Registration.CANCEL_PENDING.value());
+        register(REGISTRATION, Registration.CANCEL_PENDING.value(), Registration.CANCELLED.value(),
+                Registration.APPROVED.value(), Registration.PENDING.value());
+        register(REGISTRATION, Registration.REJECTED.value(), Registration.PENDING.value());
         register(REGISTRATION, Registration.CANCELLED.value(), Registration.PENDING.value());
 
         register(EVENT, null, Event.DRAFT.value());

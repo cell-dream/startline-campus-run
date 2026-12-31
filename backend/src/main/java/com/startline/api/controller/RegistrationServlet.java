@@ -21,6 +21,7 @@ public class RegistrationServlet extends BaseApiServlet {
     private static final Pattern CANCEL_PATH = Pattern.compile("^/registrations/(\\d+)/cancel$");
     private static final Pattern DETAIL_PATH = Pattern.compile("^/registrations/(\\d+)$");
     private static final Pattern REVIEW_PATH = Pattern.compile("^/admin/registrations/(\\d+)/review$");
+    private static final Pattern CANCEL_REVIEW_PATH = Pattern.compile("^/admin/registrations/(\\d+)/cancel-review$");
     private static final Pattern ADMIN_DETAIL_PATH = Pattern.compile("^/admin/registrations/(\\d+)$");
 
     private final RegistrationService registrationService = new RegistrationServiceImpl();
@@ -44,7 +45,8 @@ public class RegistrationServlet extends BaseApiServlet {
         Matcher cancel = CANCEL_PATH.matcher(path);
         if (cancel.matches()) {
             requireMethod(method, "POST");
-            ok(resp, registrationService.cancel(uid(req), Long.parseLong(cancel.group(1))));
+            ok(resp, registrationService.cancel(uid(req), Long.parseLong(cancel.group(1)),
+                    Values.str(body(req), "reason")));
             return;
         }
         Matcher detail = DETAIL_PATH.matcher(path);
@@ -73,6 +75,18 @@ public class RegistrationServlet extends BaseApiServlet {
                 throw ApiException.badRequest("请选择赛事");
             }
             ok(resp, registrationService.recheck(uid(req), eventId));
+            return;
+        }
+        Matcher cancelReview = CANCEL_REVIEW_PATH.matcher(path);
+        if (cancelReview.matches()) {
+            requireMethod(method, "POST");
+            Map<String, Object> body = body(req);
+            if (body.get("pass") == null) {
+                throw ApiException.badRequest("请选择取消申请审核结果");
+            }
+            Boolean pass = Values.boolVal(body, "pass", false);
+            ok(resp, registrationService.reviewCancel(uid(req), Long.parseLong(cancelReview.group(1)),
+                    pass, Values.str(body, "remark")));
             return;
         }
         Matcher review = REVIEW_PATH.matcher(path);

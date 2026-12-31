@@ -30,7 +30,7 @@
     eventType: { 1: { label: '路跑', tone: 'primary' }, 2: { label: '运动会', tone: 'warning' }, 3: { label: '阳光长跑', tone: 'success' }, 4: { label: '体测', tone: 'info' } },
     eventStatus: { 0: { label: '草稿', tone: 'info' }, 1: { label: '已发布', tone: 'success' }, 2: { label: '已结束', tone: 'info' }, 3: { label: '已下架', tone: 'danger' } },
     groupStatus: { 0: { label: '已停用', tone: 'info' }, 1: { label: '启用', tone: 'success' } },
-    registrationStatus: { 0: { label: '待审核', tone: 'warning' }, 1: { label: '已通过', tone: 'success' }, 2: { label: '已驳回', tone: 'danger' }, 3: { label: '已退赛', tone: 'info' } },
+    registrationStatus: { 0: { label: '待审核', tone: 'warning' }, 1: { label: '已通过', tone: 'success' }, 2: { label: '已驳回', tone: 'danger' }, 3: { label: '已退赛', tone: 'info' }, 4: { label: '取消待审核', tone: 'warning' } },
     recheckStatus: { 0: { label: '未复核', tone: 'info' }, 1: { label: '复核通过', tone: 'success' }, 2: { label: '复核不通过', tone: 'danger' } },
     checkinStatus: { 0: { label: '未签到', tone: 'info' }, 1: { label: '已签到', tone: 'success' } },
     resultStatus: { 0: { label: '未完赛', tone: 'warning' }, 1: { label: '完赛', tone: 'success' }, 2: { label: '弃赛', tone: 'danger' } },

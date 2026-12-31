@@ -54,6 +54,10 @@
         .sort(function (a, b) {
           return String(b.operateTime || '').localeCompare(String(a.operateTime || '')) || Number(b.id || 0) - Number(a.id || 0);
         });
+      const cancelInfo = detail.cancelReason
+        ? '<tr><th class="el-descriptions__label">取消申请原因</th><td colspan="3">' + SL.esc(detail.cancelReason) +
+          (detail.cancelApplyTime ? '（申请时间：' + SL.esc(SL.formatDateTime(detail.cancelApplyTime)) + '）' : '') + '</td></tr>'
+        : '';
       SL.setLoading(body, false);
       body.innerHTML =
         '<table class="el-descriptions__table el-descriptions--small">' +
@@ -63,6 +67,7 @@
         '<tr><th class="el-descriptions__label">资格复核</th><td>' + SL.statusTag('recheckStatus', detail.recheckStatus) + '</td><th class="el-descriptions__label">报名时间</th><td>' + SL.esc(SL.formatDateTime(detail.createTime)) + '</td></tr>' +
         '<tr><th class="el-descriptions__label">审核人</th><td>' + SL.esc(detail.reviewerName || '—') + '</td><th class="el-descriptions__label">审核时间</th><td>' + SL.esc(SL.formatDateTime(detail.reviewTime)) + '</td></tr>' +
         '<tr><th class="el-descriptions__label">驳回/复核说明</th><td colspan="3">' + SL.esc(detail.rejectReason || detail.recheckReason || '—') + '</td></tr>' +
+        cancelInfo +
         '</tbody></table>' +
         '<div class="el-divider"><span class="el-divider__text">状态变更时间线</span></div>' +
         timelineHtml(logs);
@@ -99,7 +104,13 @@
       { label: '报名状态', width: '110px', render: function (r) { return SL.statusTag('registrationStatus', r.status); } },
       { label: '复核结果', width: '110px', render: function (r) { return SL.statusTag('recheckStatus', r.recheckStatus); } },
       { label: '报名时间', width: '150px', render: function (r) { return SL.esc(SL.formatDateTime(r.createTime)); } },
-      { label: '驳回原因', key: 'rejectReason' },
+      {
+        label: '驳回/取消原因', width: '160px',
+        render: function (r) {
+          const reason = r.rejectReason || r.cancelReason;
+          return reason ? SL.esc(reason) : '—';
+        }
+      },
       {
         label: '操作', width: '190px', align: 'center',
         render: function (r) {
@@ -107,7 +118,7 @@
           return (
             '<button type="button" class="el-button el-button--small" data-detail="' + SL.esc(r.id) + '">详情</button>' +
             (canCancel
-              ? '<button type="button" class="el-button el-button--danger el-button--small is-plain" data-cancel="' + SL.esc(r.id) + '">取消报名</button>'
+              ? '<button type="button" class="el-button el-button--danger el-button--small is-plain" data-cancel="' + SL.esc(r.id) + '">申请取消</button>'
               : '<span class="muted">—</span>')
           );
         }
@@ -118,6 +129,37 @@
     }
   });
 
+  function openCancelDialog(row) {
+    const dlg = SL.openDialog({
+      title: '申请取消报名',
+      width: '480px',
+      html:
+        '<form class="el-form" id="cancel-reg-form">' +
+        '<p class="muted" style="margin-bottom:12px">取消报名需要填写原因并提交管理员审核；审核通过后名额才会释放，审核前报名仍保留。</p>' +
+        '<div class="el-form-item is-required"><label class="el-form-item__label" style="width:90px">取消原因</label><div class="el-form-item__content"><textarea class="el-textarea__inner" name="reason" rows="3" maxlength="200" placeholder="请填写取消报名的原因（必填，200字以内）"></textarea></div></div>' +
+        '</form>',
+      footerHtml:
+        '<button type="button" class="el-button" data-dialog-close>暂不取消</button>' +
+        '<button type="button" class="el-button el-button--danger" id="btn-cancel-submit">提交取消申请</button>'
+    });
+    const formEl = dlg.body.querySelector('#cancel-reg-form');
+    dlg.footer.querySelector('#btn-cancel-submit').addEventListener('click', async function () {
+      const reason = String(SL.fieldValue(formEl, 'reason')).trim();
+      if (!reason) {
+        SL.toast('请填写取消报名原因', 'warning');
+        return;
+      }
+      try {
+        await SL.api.post('/registrations/' + row.id + '/cancel', { reason: reason });
+        SL.toast('取消申请已提交，请等待管理员审核', 'success');
+        dlg.close();
+        await listCtrl.load();
+      } catch (e) {
+        /* 统一提示 */
+      }
+    });
+  }
+
   tableEl.addEventListener('click', function (event) {
     const detailBtn = event.target.closest('[data-detail]');
     if (detailBtn) {
@@ -127,12 +169,8 @@
     }
     const cancelBtn = event.target.closest('[data-cancel]');
     if (cancelBtn) {
-      const id = cancelBtn.getAttribute('data-cancel');
-      SL.confirmAction('确定取消该报名吗？取消后名额将被释放。', async function () {
-        await SL.api.post('/registrations/' + id + '/cancel', {});
-        SL.toast('报名已取消', 'success');
-        await listCtrl.load();
-      });
+      const row = listCtrl.state.rows.find(function (r) { return String(r.id) === cancelBtn.getAttribute('data-cancel'); });
+      if (row) openCancelDialog(row);
     }
   });
 

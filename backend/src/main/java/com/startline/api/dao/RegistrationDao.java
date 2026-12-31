@@ -31,7 +31,16 @@ public interface RegistrationDao {
 
     Map<String, Object> findOwnForUpdate(Connection conn, long registrationId, long userId);
 
-    int cancel(Connection conn, long registrationId);
+    Map<String, Object> findCancelForUpdate(Connection conn, long registrationId);
+
+    /** 学生提交取消申请：状态改为 4，记录原因、申请时间和原状态。 */
+    int applyCancel(Connection conn, long id, long userId, int expectedStatus, String reason);
+
+    /** 管理员同意取消：状态 4 → 3。 */
+    int approveCancel(Connection conn, long id);
+
+    /** 管理员驳回取消：状态 4 → 申请前状态（0/1）。 */
+    int rejectCancel(Connection conn, long id, int restoredStatus);
 
     List<Map<String, Object>> listApprovedForRecheck(Connection conn, long eventId);
 

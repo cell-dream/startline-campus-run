@@ -112,7 +112,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
 
             Map<String, Object> existing = registrationDao.findExisting(conn, eventId, userId);
-            if (existing != null && Values.intVal(existing, "status", -1) != 3) {
+            if (existing != null && Values.intVal(existing, "status", -1) != 3
+                    && Values.intVal(existing, "status", -1) != 2) {
                 throw ApiException.conflict("您已报名该赛事，请勿重复报名");
             }
 
@@ -142,7 +143,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             int pending = BizStatus.Registration.PENDING.value();
             BizStatus.requireTransition(BizStatus.REGISTRATION, fromStatus, pending);
             statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, fromStatus, pending, userId,
-                    existing != null ? "取消后重新提交报名" : "学生提交报名");
+                    existing != null ? "取消或驳回后重新提交报名" : "学生提交报名");
             Map<String, Object> detail = registrationDao.findDetail(conn, registrationId);
             conn.commit();
             return detail;
@@ -190,7 +191,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     @Override
     public Map<String, Object> my(long userId, int page, int size, Integer status, String keyword) {
-        if (status != null && (status < 0 || status > 3)) {
+        if (status != null && (status < 0 || status > 4)) {
             throw ApiException.badRequest("报名状态不合法");
         }
         int safePage = Math.max(page, 1);
@@ -203,9 +204,16 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     @Override
-    public Map<String, Object> cancel(long userId, long registrationId) {
+    public Map<String, Object> cancel(long userId, long registrationId, String reason) {
         if (registrationId <= 0) {
             throw ApiException.badRequest("报名 ID 不合法");
+        }
+        String cancelReason = reason == null ? "" : reason.trim();
+        if (cancelReason.isEmpty()) {
+            throw ApiException.badRequest("请填写取消报名原因");
+        }
+        if (cancelReason.length() > 200) {
+            throw ApiException.badRequest("取消报名原因不能超过 200 个字符");
         }
         Connection conn = null;
         try {
@@ -216,32 +224,105 @@ public class RegistrationServiceImpl implements RegistrationService {
                 throw ApiException.notFound("报名记录不存在");
             }
             int status = Values.intVal(row, "status", -1);
-            int cancelled = BizStatus.Registration.CANCELLED.value();
-            BizStatus.requireTransition(BizStatus.REGISTRATION, status, cancelled);
+            int cancelPending = BizStatus.Registration.CANCEL_PENDING.value();
+            BizStatus.requireTransition(BizStatus.REGISTRATION, status, cancelPending);
             if (status == BizStatus.Registration.APPROVED.value()
                     && (registrationDao.hasCheckin(conn, registrationId)
                         || registrationDao.hasResult(conn, registrationId))) {
-                throw ApiException.conflict("该报名已检录或已有成绩，不能取消");
+                throw ApiException.conflict("该报名已检录或已有成绩，不能申请取消");
             }
-            int updated = registrationDao.cancel(conn, registrationId);
+            int updated = registrationDao.applyCancel(conn, registrationId, userId, status, cancelReason);
             if (updated == 0) {
                 throw ApiException.conflict("报名状态已变化，请刷新后重试");
             }
-            registrationDao.releaseQuota(conn, Values.longVal(row, "groupId", 0));
-            statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, status, cancelled, userId,
-                    "学生取消报名，释放名额");
+            statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, status, cancelPending, userId,
+                    "学生申请取消报名：" + cancelReason);
             Map<String, Object> detail = registrationDao.findDetail(conn, registrationId);
             conn.commit();
             return detail;
         } catch (ApiException e) {
             rollback(conn);
             throw e;
-        } catch (SQLException | RuntimeException e) {
+        } catch (SQLException e) {
             rollback(conn);
-            if (e instanceof ApiException apiException) {
-                throw apiException;
+            throw new RuntimeException("提交取消报名申请失败", e);
+        } catch (RuntimeException e) {
+            rollback(conn);
+            throw e;
+        } finally {
+            close(conn);
+        }
+    }
+
+    @Override
+    public Map<String, Object> reviewCancel(long adminId, long registrationId, Boolean pass, String remark) {
+        if (registrationId <= 0) {
+            throw ApiException.badRequest("报名 ID 不合法");
+        }
+        if (pass == null) {
+            throw ApiException.badRequest("请选择取消申请审核结果");
+        }
+        String reviewRemark = remark == null ? "" : remark.trim();
+        if (!pass && reviewRemark.isEmpty()) {
+            throw ApiException.badRequest("驳回取消申请必须填写原因");
+        }
+        if (reviewRemark.length() > 255) {
+            throw ApiException.badRequest("审核说明不能超过 255 个字符");
+        }
+        Connection conn = null;
+        try {
+            conn = DBUtil.getConnection();
+            conn.setAutoCommit(false);
+            Map<String, Object> row = registrationDao.findCancelForUpdate(conn, registrationId);
+            if (row == null) {
+                throw ApiException.notFound("报名记录不存在");
             }
-            throw new RuntimeException("取消报名失败", e);
+            int currentStatus = Values.intVal(row, "status", -1);
+            int cancelPending = BizStatus.Registration.CANCEL_PENDING.value();
+            if (currentStatus != cancelPending) {
+                throw ApiException.conflict("该报名没有待审核的取消申请");
+            }
+            long groupId = Values.longVal(row, "groupId", 0);
+            Map<String, Object> response = new LinkedHashMap<>();
+            if (pass) {
+                if (registrationDao.hasCheckin(conn, registrationId)
+                        || registrationDao.hasResult(conn, registrationId)) {
+                    throw ApiException.conflict("该报名已检录或已有成绩，不能同意取消");
+                }
+                int cancelled = BizStatus.Registration.CANCELLED.value();
+                BizStatus.requireTransition(BizStatus.REGISTRATION, currentStatus, cancelled);
+                if (registrationDao.approveCancel(conn, registrationId) == 0) {
+                    throw ApiException.conflict("报名状态已变化，请刷新后重试");
+                }
+                registrationDao.releaseQuota(conn, groupId);
+                statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, currentStatus, cancelled, adminId,
+                        "管理员同意取消报名" + (reviewRemark.isEmpty() ? "" : "：" + reviewRemark));
+                response.put("passed", true);
+            } else {
+                int prev = Values.intVal(row, "cancelPrevStatus", 0);
+                int restored = prev == BizStatus.Registration.APPROVED.value()
+                        ? BizStatus.Registration.APPROVED.value() : BizStatus.Registration.PENDING.value();
+                BizStatus.requireTransition(BizStatus.REGISTRATION, currentStatus, restored);
+                if (registrationDao.rejectCancel(conn, registrationId, restored) == 0) {
+                    throw ApiException.conflict("报名状态已变化，请刷新后重试");
+                }
+                statusLogDao.insert(conn, BizStatus.REGISTRATION, registrationId, currentStatus, restored, adminId,
+                        "管理员驳回取消申请：" + reviewRemark);
+                response.put("passed", false);
+            }
+            response.put("reason", reviewRemark.isEmpty() ? null : reviewRemark);
+            response.put("registration", registrationDao.findDetail(conn, registrationId));
+            conn.commit();
+            return response;
+        } catch (ApiException e) {
+            rollback(conn);
+            throw e;
+        } catch (SQLException e) {
+            rollback(conn);
+            throw new RuntimeException("审核取消申请失败", e);
+        } catch (RuntimeException e) {
+            rollback(conn);
+            throw e;
         } finally {
             close(conn);
         }
@@ -255,7 +336,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         if (groupId != null && groupId <= 0) {
             throw ApiException.badRequest("组别 ID 不合法");
         }
-        if (status != null && (status < 0 || status > 3)) {
+        if (status != null && (status < 0 || status > 4)) {
             throw ApiException.badRequest("报名状态不合法");
         }
         int safePage = Math.max(page, 1);
@@ -293,6 +374,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
             int currentStatus = Values.intVal(row, "status", -1);
             long groupId = Values.longVal(row, "groupId", 0);
+            if (currentStatus == BizStatus.Registration.CANCEL_PENDING.value()) {
+                throw ApiException.business("该报名有待审核的取消申请，请先处理取消申请");
+            }
             int approved = BizStatus.Registration.APPROVED.value();
             int rejected = BizStatus.Registration.REJECTED.value();
             boolean recheckFailed = pass && recheckReason(row) != null;

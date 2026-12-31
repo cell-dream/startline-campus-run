@@ -53,14 +53,8 @@ public class StatusLogDaoImpl implements StatusLogDao {
     @Override
     public Map<String, Object> findOwner(String bizType, long bizId) throws SQLException {
         String sql = switch (bizType) {
-            case BizStatus.REGISTRATION ->
+            case BizStatus.REGISTRATION, BizStatus.CHECKIN, BizStatus.RESULT ->
                     "SELECT id, user_id AS userId FROM t_registration WHERE id = ? LIMIT 1";
-            case BizStatus.CHECKIN ->
-                    "SELECT c.registration_id AS id, r.user_id AS userId FROM t_checkin c "
-                            + "JOIN t_registration r ON r.id = c.registration_id WHERE c.registration_id = ? LIMIT 1";
-            case BizStatus.RESULT ->
-                    "SELECT s.registration_id AS id, r.user_id AS userId FROM t_result s "
-                            + "JOIN t_registration r ON r.id = s.registration_id WHERE s.registration_id = ? LIMIT 1";
             default -> null;
         };
         if (sql == null) {

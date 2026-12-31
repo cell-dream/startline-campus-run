@@ -25,7 +25,7 @@
   <%@ include file="/WEB-INF/views/common/toast.jspf" %>
   <script>window.STARTLINE = ${empty requestScope.bootstrapJson ? '{}' : requestScope.bootstrapJson};</script>
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261229a"></script>
+  <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261231a"></script>
   <script src="${pageContext.request.contextPath}/static/js/pages/referee-results.js?v=20261229a"></script>
 </body>
 </html>

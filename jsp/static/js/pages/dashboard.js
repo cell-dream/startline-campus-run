@@ -1,6 +1,6 @@
 (function () {
   const SL = window.SL;
-  const STATUS_COLORS = { 0: '#e6a23c', 1: '#16a34a', 2: '#dc2626', 3: '#94a3b8' };
+  const STATUS_COLORS = { 0: '#e6a23c', 1: '#16a34a', 2: '#dc2626', 3: '#94a3b8', 4: '#f59e0b' };
   const UNKNOWN_STATUS_COLOR = '#64748b';
 
   const grid = document.getElementById('stat-grid');
