@@ -43,7 +43,7 @@
         <div class="el-card">
           <div class="el-card__header">报名信息</div>
           <div class="el-card__body">
-            <div class="el-alert el-alert--warning" id="reg-alert" hidden><span>当前赛事不在报名中状态，提交可能被后端拒绝。</span></div>
+            <div class="el-alert el-alert--warning" id="reg-alert" hidden><span>当前赛事不在报名时间内，暂不可报名。</span></div>
             <form id="reg-form" class="el-form" autocomplete="off">
               <div class="el-form-item">
                 <label class="el-form-item__label" style="width:110px">报名组别</label>
@@ -83,6 +83,6 @@
   <script>window.STARTLINE = ${empty requestScope.bootstrapJson ? '{}' : requestScope.bootstrapJson};</script>
   <script src="${pageContext.request.contextPath}/static/js/api.js?v=20261229a"></script>
   <script src="${pageContext.request.contextPath}/static/js/common.js?v=20261229a"></script>
-  <script src="${pageContext.request.contextPath}/static/js/pages/event-detail.js?v=20261230b"></script>
+  <script src="${pageContext.request.contextPath}/static/js/pages/event-detail.js?v=20261231a"></script>
 </body>
 </html>
